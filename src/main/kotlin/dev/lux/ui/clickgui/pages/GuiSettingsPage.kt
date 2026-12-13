@@ -7,44 +7,67 @@ import dev.lux.ui.clickgui.GuiStyle
 import dev.lux.utils.ColorUtils
 
 object GuiSettingsPage {
-    fun render(canvas: GuiCanvas, config: LuxConfig) {
+    fun render(canvas: GuiCanvas, config: LuxConfig, contentX: Int, contentY: Int, contentW: Int) {
         val style = canvas.style
 
-        canvas.beginCard(148, "KEYBIND", 38)
+        canvas.beginSection(contentX, contentY, contentW, 74, "Controls")
         val idx = GuiStyle.MENU_KEYS.indexOf(config.menuKey).coerceAtLeast(0)
-        canvas.selector("Open Menu", idx, GuiStyle.MENU_KEY_NAMES) { next ->
-            config.menuKey = GuiStyle.MENU_KEYS[next]
+        canvas.dropdown("menu_key", "Open Menu Keybind", GuiStyle.MENU_KEY_NAMES[idx]) { _, _ ->
+            config.menuKey = GuiStyle.MENU_KEYS[(idx + 1) % GuiStyle.MENU_KEYS.size]
         }
 
-        canvas.beginCard(363, "POSITION", 38)
-        canvas.roundedBox(canvas.cursorX, canvas.cursorY - 4, 194, 22, 6, style.accent, 28)
-        canvas.drawText("Reset Position", canvas.cursorX + 57, canvas.cursorY + 11, 12, style.accent, bold = true)
-        canvas.addHit(canvas.cursorX, canvas.cursorY - 4, 194, 22) {
+        val btnW = 132
+        val btnX = canvas.cursorX + canvas.contentWidth - btnW
+        val btnY = canvas.cursorY + 1
+        val resetHover = canvas.animator.track("hover:reset_pos", if (canvas.isHovered(btnX, btnY, btnW, 18)) 1.0 else 0.0, 18.0)
+        canvas.drawText("Window Position", canvas.cursorX, canvas.cursorY + 13, 10f, style.text)
+        canvas.roundedBox(btnX, btnY, btnW, 18, 5, ColorUtils.mix(style.control, style.card, resetHover * 0.5))
+        canvas.border(btnX, btnY, btnW, 18, 5, ColorUtils.mix(style.border, style.borderBright, resetHover))
+        val labelW = canvas.stringWidth("Reset Position", 9.5f)
+        canvas.drawText("Reset Position", btnX + (btnW - labelW) / 2, btnY + 12, 9.5f, ColorUtils.mix(style.text, style.heading, resetHover))
+        canvas.addHit(btnX, btnY, btnW, 18) { _, _ ->
             config.panelX = 50
             config.panelY = 50
         }
 
-        canvas.drawText("GUI THEME", 148, 122, 9, style.muted, bold = true)
+        canvas.beginSection(contentX, contentY + 82, contentW, 196, "Theme")
         var count = 0
         for (palette in ThemePalette.entries) {
             if (!canvas.matchesSearch(palette.displayName)) continue
-            val x = 149 + 105 * (count % 4)
-            val y = 132 + 54 * (count / 4)
+            val col = count % 4
+            val row = count / 4
+            val tileX = canvas.cursorX + col * 100
+            val tileY = canvas.cursorY + row * 40
+            val tileW = 94
+            val tileH = 34
             val tone = palette.uiTone
-            val bg = ColorUtils.mix(0x100e18, tone, 0.16)
             val selected = palette.ordinal == config.guiTheme
+            val hover = canvas.animator.track(
+                "hover:theme:${palette.ordinal}",
+                if (canvas.isHovered(tileX, tileY, tileW, tileH)) 1.0 else 0.0,
+                18.0
+            )
+            val active = canvas.animator.track("active:theme:${palette.ordinal}", if (selected) 1.0 else 0.0, 16.0)
             count++
 
-            canvas.roundedBox(x, y, 100, 46, 8, bg, 235)
-            canvas.roundedBox(x + 6, y + 7, 88, 6, 4, tone, 190)
-            canvas.drawText(palette.displayName, x + 8, y + 31, 11, if (selected) tone else style.heading, bold = true)
-            canvas.border(x, y, 100, 46, if (selected) style.accent else ColorUtils.mix(bg, tone, 0.25))
-            if (selected) canvas.border(x + 1, y + 1, 98, 44, style.accent)
-            canvas.addHit(x, y, 100, 46) { config.guiTheme = palette.ordinal }
+            val tileBg = ColorUtils.mix(style.control, ColorUtils.mix(style.card, tone, 0.12), active * 0.65 + hover * 0.35)
+            val tileBorder = ColorUtils.mix(style.border, tone, active * 0.85 + hover * 0.4)
+            canvas.roundedBox(tileX, tileY, tileW, tileH, 6, tileBg)
+            canvas.border(tileX, tileY, tileW, tileH, 6, tileBorder)
+            canvas.roundedBox(tileX + 6, tileY + 6, 22, 4, 3, tone)
+            canvas.drawText(
+                palette.displayName,
+                tileX + 6,
+                tileY + 25,
+                9.5f,
+                ColorUtils.mix(style.text, style.heading, active * 0.8 + hover * 0.5),
+                semibold = selected
+            )
+            canvas.addHit(tileX, tileY, tileW, tileH) { _, _ -> config.guiTheme = palette.ordinal }
         }
 
         if (count == 0) {
-            canvas.drawText("No matching themes", 150, 152, 13, style.muted, bold = false)
+            canvas.drawText("No matching themes", canvas.cursorX, canvas.cursorY + 14, 10f, style.muted)
         }
     }
 }

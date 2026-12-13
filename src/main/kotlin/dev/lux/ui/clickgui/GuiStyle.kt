@@ -4,19 +4,24 @@ import com.mojang.blaze3d.platform.InputConstants
 import dev.lux.config.LuxConfig
 import dev.lux.config.ThemePalette
 import dev.lux.utils.ColorUtils
+import java.awt.GraphicsEnvironment
 
 data class GuiStyle(
     val accent: Int,
-    val base: Int,
-    val field: Int,
-    val muted: Int,
-    val heading: Int
+    val surface: Int,
+    val header: Int,
+    val card: Int,
+    val control: Int,
+    val border: Int,
+    val borderBright: Int,
+    val heading: Int,
+    val text: Int,
+    val muted: Int
 ) {
     companion object {
-        const val PANEL_WIDTH = 586
-        const val PANEL_HEIGHT = 358
-        const val CORNER_RADIUS = 12.0
-        const val FONT_NAME = "Segoe UI"
+        const val PANEL_WIDTH = 600
+        const val PANEL_HEIGHT = 364
+        const val CORNER_RADIUS = 10.0
 
         val MENU_KEYS = intArrayOf(
             InputConstants.KEY_RSHIFT,
@@ -27,17 +32,40 @@ data class GuiStyle(
         )
         val MENU_KEY_NAMES = listOf("Right Shift", "Insert", "F6", "F7", "F8")
 
+        private val availableFonts: Set<String> by lazy {
+            runCatching {
+                GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.toSet()
+            }.getOrDefault(emptySet())
+        }
+
+        val UI_FONT: String by lazy {
+            pickFont(listOf("Inter", "Segoe UI Variable Text", "Segoe UI"), "SansSerif")
+        }
+
+        val UI_SEMIBOLD_FONT: String by lazy {
+            pickFont(listOf("Inter Medium", "Segoe UI Variable Text Semibold", "Segoe UI Semibold"), UI_FONT)
+        }
+
+        val MONO_FONT: String by lazy {
+            pickFont(listOf("JetBrains Mono", "Cascadia Mono", "Consolas"), "Monospaced")
+        }
+
+        private fun pickFont(candidates: List<String>, fallback: String): String =
+            candidates.firstOrNull { it in availableFonts } ?: fallback
+
         fun fromConfig(config: LuxConfig): GuiStyle {
             val accent = ThemePalette.byIndex(config.guiTheme).uiTone
-            val base = ColorUtils.mix(0x0b0913, accent, 0.065)
-            val field = ColorUtils.mix(base, accent, 0.09)
-            val muted = ColorUtils.mix(base, accent, 0.68)
             return GuiStyle(
                 accent = accent,
-                base = base,
-                field = field,
-                muted = muted,
-                heading = 0xf5f2fb
+                surface = ColorUtils.mix(0x131418, accent, 0.03),
+                header = ColorUtils.mix(0x181a20, accent, 0.04),
+                card = ColorUtils.mix(0x191b21, accent, 0.035),
+                control = ColorUtils.mix(0x121318, accent, 0.03),
+                border = ColorUtils.mix(0x2d303a, accent, 0.08),
+                borderBright = ColorUtils.mix(0x4c5162, accent, 0.28),
+                heading = 0xf0f2f7,
+                text = 0xd2d6e0,
+                muted = 0x7c8190
             )
         }
     }

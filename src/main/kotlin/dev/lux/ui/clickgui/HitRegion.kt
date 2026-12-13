@@ -5,6 +5,6 @@ data class HitRegion(
     val y: Int,
     val width: Int,
     val height: Int,
-    val onInteract: (Int) -> Unit,
-    val isSlider: Boolean = false
+    val onInteract: (Int, Int) -> Unit,
+    val isDraggable: Boolean = false
 )

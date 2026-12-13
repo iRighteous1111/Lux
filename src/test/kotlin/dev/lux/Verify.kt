@@ -7,6 +7,7 @@ import dev.lux.event.EventBus
 import dev.lux.event.priority.EventPriority
 import dev.lux.features.impl.cosmetics.chams.ChamsShader
 import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
+import dev.lux.ui.clickgui.UiAnimator
 import dev.lux.utils.ColorUtils
 import dev.lux.utils.MathUtils
 import java.nio.file.Files
@@ -106,10 +107,37 @@ fun main() {
     }
 
     verifyShapesAndShaders()
+    verifyUiAnimator()
     verifyUtils()
     verifyEventBus()
 
-    println("PASS: LuxConfig round trips, $invalidCount invalid inputs and backups, 12 shaders, 12+Random jump shapes, and EventBus")
+    println("PASS: LuxConfig round trips, $invalidCount invalid inputs and backups, 12 shaders, 12+Random jump shapes, UiAnimator and EventBus")
+}
+
+private fun verifyUiAnimator() {
+    val animator = UiAnimator()
+    checkTrue(animator.track("init", 1.0) == 1.0)
+    animator.trigger("slide", 0.0, 1.0, speed = 16.0)
+    checkTrue(animator.track("slide", 1.0, speed = 16.0) == 0.0)
+    checkTrue(animator.step(0L))
+
+    var t = 0L
+    var prev = 0.0
+    for (i in 1..40) {
+        t += 16_000_000L
+        animator.step(t)
+        val cur = animator.track("slide", 1.0, speed = 16.0)
+        checkTrue(cur >= prev && cur <= 1.0)
+        prev = cur
+    }
+    checkTrue(prev > 0.99)
+
+    for (i in 1..40) {
+        t += 16_000_000L
+        animator.step(t)
+    }
+    checkTrue(!animator.step(t + 16_000_000L))
+    checkTrue(animator.track("slide", 1.0, speed = 16.0) == 1.0)
 }
 
 private fun verifyShapesAndShaders() {
