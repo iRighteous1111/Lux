@@ -6,8 +6,8 @@ Client-side cosmetic enhancement mod for Minecraft 26.3 (Fabric + Kotlin).
 
 Press **Right Shift** in a world to open the Lux ClickGUI (rebindable under **GUI**). Drag the top bar to reposition it.
 
-- **Cosmetics → Held Item Chams**: World-locked green-screen shader overlay (`Nebula`, `Shadowy Cloaked`, `Topo`, `Sample`, `Retrowave Grid`) that stays anchored in 360° world space as you look around. Includes `Opacity`, `Texture Blend`, `Effect Strength`, `Outline`, `Animate Shader`, and independent RGB + swatch pickers for `Primary`, `Background`, and `Outline` colors.
-- **Cosmetics → Jump Circle**: Analytical vector SDF shader rings (`Circle`, `Ripple`, `Star`) with crisp resolution-independent edges, configurable `Radius`, `Duration`, `Glow`, `Match Chams` toggle, and RGB + swatch color picker.
+- **Cosmetics → Held Item Chams**: Screen-space green-screen shader overlay with smooth damped look/movement parallax and instant item-swing reveal across 12 GLSL shaders (`Nebula`, `Shadowy Cloaked`, `Topo`, `Sample`, `Retrowave Grid`, `Plasma`, `Voronoi`, `Aurora`, `Hexgrid`, `Galaxy`, `Circuit`, `Liquid Marble`). Includes `Opacity`, `Texture Blend`, `Effect Strength`, `Outline`, `Animate Shader`, and RGB + swatch pickers for `Primary`, `Background`, and `Outline`.
+- **Cosmetics → Jump Circle**: Analytical vector SDF shader shapes (`Circle`, `Ripple`, `Star`, `Pentagram`, `Hexagon`, `Octagon`, `Diamond`, `Flower`, `Spiral`, `Crosshair`, `Pulse Wave`, `Rune`, plus `Random` per jump) with crisp resolution-independent edges, `Radius`, `Duration`, `Glow`, `Match Chams`, and RGB + swatch color picker.
 - **GUI**: Menu keybind selector, position reset, and 14 GUI theme presets. Saved atomically to `config/lux.json`.
 
 ## Project Structure
@@ -16,7 +16,7 @@ Press **Right Shift** in a world to open the Lux ClickGUI (rebindable under **GU
 - `src/main/java/dev/lux/mixin/` — Fabric mixins delegating to the event bus and `HeldChams`
 - `src/main/resources/` — `fabric.mod.json`, `lux.mixins.json`, and `assets/lux/shaders/core/` (`held.fsh`, `jump_circle.vsh`, `jump_circle.fsh`)
 - `src/harness/` — Automated headless lab capture harness (never bundled in release JAR)
-- `src/test/kotlin/dev/lux/Verify.kt` — Config, validation, math, and event bus verification
+- `src/test/kotlin/dev/lux/Verify.kt` — Config, validation, math, shape/shader, and event bus verification
 
 ## Building & Verification
 

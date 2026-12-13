@@ -11,6 +11,7 @@ import dev.lux.ui.clickgui.GuiStyle.Companion.PANEL_WIDTH
 import dev.lux.ui.clickgui.pages.CosmeticsPage
 import dev.lux.ui.clickgui.pages.GuiPage
 import dev.lux.ui.clickgui.pages.GuiSettingsPage
+import dev.lux.ui.clickgui.popups.JumpShapePopup
 import dev.lux.ui.clickgui.popups.ShaderPopup
 import dev.lux.utils.ColorUtils
 import net.minecraft.client.Minecraft
@@ -53,7 +54,8 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
     private var dragY = 0.0
     private var dragging = false
     private var shaderMenu = false
-    private var shaderTop = 0
+    private var shapeMenu = false
+    private var popupTop = 0
     private var dirty = true
     private var activeSlider: HitRegion? = null
     private var query = ""
@@ -114,8 +116,14 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
                 colorSlot = colorSlot,
                 onSelectColorSlot = { colorSlot = it },
                 onOpenShaderMenu = { topY ->
-                    shaderTop = topY
+                    popupTop = topY
                     shaderMenu = true
+                    shapeMenu = false
+                },
+                onOpenJumpShapeMenu = { topY ->
+                    popupTop = topY
+                    shapeMenu = true
+                    shaderMenu = false
                 },
                 onSwitchSubTab = { chamsTab ->
                     showChams = chamsTab
@@ -126,9 +134,14 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
         }
 
         if (shaderMenu) {
-            ShaderPopup.render(canvas, config, shaderTop) { selectedShader ->
+            ShaderPopup.render(canvas, config, popupTop) { selectedShader ->
                 config.chamsShader = selectedShader
                 shaderMenu = false
+            }
+        } else if (shapeMenu) {
+            JumpShapePopup.render(canvas, config, popupTop) { selectedShape ->
+                config.jumpShape = selectedShape
+                shapeMenu = false
             }
         }
 
@@ -254,8 +267,9 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
                 return true
             }
         }
-        if (shaderMenu) {
+        if (shaderMenu || shapeMenu) {
             shaderMenu = false
+            shapeMenu = false
             return true
         }
         if (x in 0 until PANEL_WIDTH && y in 0 until 45) {
@@ -303,8 +317,9 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
     override fun keyPressed(e: KeyEvent): Boolean {
         dirty = true
         if (e.isEscape) {
-            if (shaderMenu) {
+            if (shaderMenu || shapeMenu) {
                 shaderMenu = false
+                shapeMenu = false
                 searchFocused = false
             } else {
                 onClose()

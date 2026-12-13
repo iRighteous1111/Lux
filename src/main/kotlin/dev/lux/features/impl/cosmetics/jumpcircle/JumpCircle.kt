@@ -19,12 +19,18 @@ object JumpCircle : Feature("Spawns an expanding vector SDF ring beneath the pla
     )
 
     private val activeRings = ArrayList<ActiveRing>()
+    private var lastRandomShape: JumpShape? = null
 
     override fun init() {
         register<PlayerJumpEvent> {
             val currentPlayer = mc.player ?: return@register
             if (event.entity !== currentPlayer || !config.jumpCircle || currentPlayer.deltaMovement.y <= 0.0) {
                 return@register
+            }
+
+            val resolvedShape = JumpShape.resolve(config.jumpShape, lastRandomShape)
+            if (JumpShape.byIndex(config.jumpShape) == JumpShape.RANDOM) {
+                lastRandomShape = resolvedShape
             }
 
             activeRings.add(
@@ -37,7 +43,7 @@ object JumpCircle : Feature("Spawns an expanding vector SDF ring beneath the pla
                     radiusTenths = config.jumpRadius,
                     color = config.effectiveJumpColor(),
                     glow = config.jumpGlow / 100f,
-                    shape = JumpShape.byIndex(config.jumpShape)
+                    shape = resolvedShape
                 )
             )
         }

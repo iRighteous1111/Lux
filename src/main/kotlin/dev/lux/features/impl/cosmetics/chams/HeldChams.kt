@@ -22,17 +22,18 @@ import net.minecraft.client.renderer.SubmitNodeStorage
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher
 import net.minecraft.client.renderer.state.level.CameraRenderState
 import net.minecraft.resources.Identifier
-import org.joml.Matrix4f
 import org.joml.Vector4f
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Optional
 import java.util.OptionalDouble
-import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.min
+import kotlin.math.sin
 
-object HeldChams : Feature("Renders world-locked green-screen shader chams on held first-person items.") {
-    private const val UNIFORM_SIZE = 128
+object HeldChams : Feature("Renders screen-space green-screen shader chams with smooth parallax on held items.") {
+    private const val UNIFORM_SIZE = 80
 
     @JvmField
     val PIPELINE: RenderPipeline = RenderPipeline.builder()
@@ -52,10 +53,19 @@ object HeldChams : Feature("Renders world-locked green-screen shader chams on he
         .build()
 
     private val values: ByteBuffer = ByteBuffer.allocateDirect(UNIFORM_SIZE).order(ByteOrder.nativeOrder())
-    private val invViewProj = Matrix4f()
     private val items = SubmitNodeStorage()
     private var lastFrame = 0L
     private var shaderSeconds = 0.0
+    private var hasTracking = false
+    private var prevYaw = 0f
+    private var prevPitch = 0f
+    private var prevX = 0.0
+    private var prevY = 0.0
+    private var prevZ = 0.0
+    private var targetX = 0.0
+    private var targetY = 0.0
+    private var smoothX = 0.0
+    private var smoothY = 0.0
     private var mask: TextureTarget? = null
     private var parameters: GpuBuffer? = null
     private var pending = false
@@ -105,17 +115,49 @@ object HeldChams : Feature("Renders world-locked green-screen shader chams on he
 
         val currentConfig = ConfigManager.config
         val now = System.nanoTime()
+        val dt = if (lastFrame != 0L) min(0.1, (now - lastFrame) * 1e-9) else 0.0
         if (currentConfig.chamsAnimate && lastFrame != 0L) {
-            shaderSeconds += min(0.1, (now - lastFrame) * 1e-9)
+            shaderSeconds += dt
         }
         lastFrame = now
 
-        invViewProj.set(camera.projectionMatrix).mul(camera.viewRotationMatrix)
-        if (abs(invViewProj.determinant()) > 1e-6f) {
-            invViewProj.invert()
+        val yaw = camera.yRot
+        val pitch = camera.xRot
+        val pos = camera.pos
+        val dx = pos.x - prevX
+        val dy = pos.y - prevY
+        val dz = pos.z - prevZ
+        if (!hasTracking || dx * dx + dy * dy + dz * dz > 16.0) {
+            prevYaw = yaw
+            prevPitch = pitch
+            prevX = pos.x
+            prevY = pos.y
+            prevZ = pos.z
+            hasTracking = true
         } else {
-            invViewProj.identity()
+            var dYaw = (yaw - prevYaw) % 360f
+            if (dYaw > 180f) dYaw -= 360f
+            if (dYaw < -180f) dYaw += 360f
+            val dPitch = pitch - prevPitch
+
+            targetX += dYaw * 0.0042
+            targetY -= dPitch * 0.0042
+
+            val yawRad = Math.toRadians(yaw.toDouble())
+            val strafe = dx * (-cos(yawRad)) + dz * (-sin(yawRad))
+            targetX += strafe * 0.032
+            targetY += dy * 0.038
+
+            prevYaw = yaw
+            prevPitch = pitch
+            prevX = pos.x
+            prevY = pos.y
+            prevZ = pos.z
         }
+
+        val damping = if (dt > 0.0) 1.0 - exp(-dt * 8.5) else 1.0
+        smoothX += (targetX - smoothX) * damping
+        smoothY += (targetY - smoothY) * damping
 
         values.clear()
         values.putFloat(ColorUtils.redFloat(currentConfig.chamsPrimaryColor))
@@ -134,9 +176,11 @@ object HeldChams : Feature("Renders world-locked green-screen shader chams on he
             .putFloat(currentConfig.chamsShader.toFloat())
             .putFloat(shaderSeconds.toFloat())
             .putFloat(0f)
-        invViewProj.get(64, values)
-        values.position(0)
-        values.limit(UNIFORM_SIZE)
+        values.putFloat(smoothX.toFloat())
+            .putFloat(smoothY.toFloat())
+            .putFloat(0f)
+            .putFloat(0f)
+        values.flip()
 
         val buffer = parameters ?: return
         encoder.writeToBuffer(buffer.slice(), values)
@@ -159,5 +203,11 @@ object HeldChams : Feature("Renders world-locked green-screen shader chams on he
         mask = null
         parameters = null
         pending = false
+        hasTracking = false
+        lastFrame = 0L
+        targetX = 0.0
+        targetY = 0.0
+        smoothX = 0.0
+        smoothY = 0.0
     }
 }

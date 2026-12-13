@@ -1,11 +1,12 @@
 package dev.lux
 
 import dev.lux.config.ConfigManager
-import dev.lux.config.LuxConfig
 import dev.lux.config.ThemePalette
 import dev.lux.event.Event
 import dev.lux.event.EventBus
 import dev.lux.event.priority.EventPriority
+import dev.lux.features.impl.cosmetics.chams.ChamsShader
+import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
 import dev.lux.utils.ColorUtils
 import dev.lux.utils.MathUtils
 import java.nio.file.Files
@@ -34,7 +35,7 @@ fun main() {
     config.guiTheme = 5
     config.panelX = 24
     config.panelY = 78
-    config.chamsShader = 4
+    config.chamsShader = ChamsShader.entries.lastIndex
     config.chamsOpacity = 85
     config.chamsTextureBlend = 20
     config.chamsEffectStrength = 90
@@ -43,7 +44,7 @@ fun main() {
     config.chamsPrimaryColor = 0xff4acc
     config.chamsBackgroundColor = 0x101420
     config.chamsOutlineColor = 0xffffff
-    config.jumpShape = 2
+    config.jumpShape = JumpShape.entries.lastIndex
     config.jumpRadius = 25
     config.jumpDurationTicks = 30
     config.jumpGlow = 80
@@ -68,8 +69,9 @@ fun main() {
         "x".repeat(65537),
         expected.replace("\"schema\": 4", "\"schema\": 9"),
         expected.replace("\"guiTheme\": 5", "\"guiTheme\": 99"),
+        expected.replace("\"chamsShader\": ${ChamsShader.entries.lastIndex}", "\"chamsShader\": 99"),
         expected.replace("\"chamsOpacity\": 85", "\"chamsOpacity\": 150"),
-        expected.replace("\"jumpShape\": 2", "\"jumpShape\": 7"),
+        expected.replace("\"jumpShape\": ${JumpShape.entries.lastIndex}", "\"jumpShape\": 99"),
         expected.replace("\"chamsOutline\": false", "\"chamsOutline\": \"false\"")
     )
     for (invalid in invalidInputs) {
@@ -88,10 +90,33 @@ fun main() {
         }
     }
 
+    verifyShapesAndShaders()
     verifyUtils()
     verifyEventBus()
 
-    println("PASS: LuxConfig round trips, $invalidCount invalid inputs and backups, ColorUtils, ring math and EventBus")
+    println("PASS: LuxConfig round trips, $invalidCount invalid inputs and backups, 12 shaders, 12+Random jump shapes, and EventBus")
+}
+
+private fun verifyShapesAndShaders() {
+    checkTrue(ChamsShader.entries.size == 12)
+    checkTrue(JumpShape.entries.size == 13)
+    checkTrue(JumpShape.concreteShapes.size == 12)
+
+    for (i in 0 until 12) {
+        checkTrue(JumpShape.resolve(i, JumpShape.CIRCLE).ordinal == i)
+    }
+
+    val randomIndex = JumpShape.RANDOM.ordinal
+    var last: JumpShape? = null
+    val seen = mutableSetOf<JumpShape>()
+    for (i in 0 until 60) {
+        val next = JumpShape.resolve(randomIndex, last)
+        checkTrue(next != JumpShape.RANDOM)
+        if (last != null) checkTrue(next != last, "Random jump shape repeated consecutively: $next")
+        seen.add(next)
+        last = next
+    }
+    checkTrue(seen.size >= 6)
 }
 
 private fun verifyUtils() {

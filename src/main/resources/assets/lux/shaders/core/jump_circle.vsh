@@ -19,10 +19,14 @@ layout(location = 3) in vec4 Color;
 layout(location = 0) out vec2 localPos;
 layout(location = 1) out vec2 ringParams;
 layout(location = 2) out vec4 vertexColor;
+layout(location = 3) flat out int shapeMode;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
     localPos = UV0;
-    ringParams = vec2(float(UV2.x) * 0.001, float(UV2.y) * 0.0001);
+    int packed = UV2.y;
+    int mode = packed / 1024;
+    shapeMode = mode;
+    ringParams = vec2(float(UV2.x) * 0.001, float(packed - mode * 1024) * 0.001);
     vertexColor = Color;
 }

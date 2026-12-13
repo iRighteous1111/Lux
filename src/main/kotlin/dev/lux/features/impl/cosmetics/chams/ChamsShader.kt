@@ -5,5 +5,12 @@ enum class ChamsShader(val displayName: String) {
     SHADOWY_CLOAKED("Shadowy Cloaked"),
     TOPO("Topo"),
     SAMPLE("Sample"),
-    RETROWAVE_GRID("Retrowave Grid")
+    RETROWAVE_GRID("Retrowave Grid"),
+    PLASMA("Plasma"),
+    VORONOI("Voronoi"),
+    AURORA("Aurora"),
+    HEXGRID("Hexgrid"),
+    GALAXY("Galaxy"),
+    CIRCUIT("Circuit"),
+    MARBLE("Liquid Marble")
 }

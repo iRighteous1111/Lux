@@ -1,6 +1,8 @@
 package dev.lux.config
 
 import com.mojang.blaze3d.platform.InputConstants
+import dev.lux.features.impl.cosmetics.chams.ChamsShader
+import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
 
 class LuxConfig {
     @JvmField var schema = 4
@@ -35,14 +37,14 @@ class LuxConfig {
             && guiTheme in 0 until ThemePalette.entries.size
             && panelX in 0..100
             && panelY in 0..100
-            && chamsShader in 0..4
+            && chamsShader in 0 until ChamsShader.entries.size
             && chamsOpacity in 0..100
             && chamsTextureBlend in 0..100
             && chamsEffectStrength in 0..100
             && chamsPrimaryColor in 0..0xffffff
             && chamsBackgroundColor in 0..0xffffff
             && chamsOutlineColor in 0..0xffffff
-            && jumpShape in 0..2
+            && jumpShape in 0 until JumpShape.entries.size
             && jumpRadius in 5..35
             && jumpDurationTicks in 8..40
             && jumpGlow in 0..100

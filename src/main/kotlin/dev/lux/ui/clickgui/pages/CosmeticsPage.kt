@@ -18,10 +18,11 @@ object CosmeticsPage {
         colorSlot: Int,
         onSelectColorSlot: (Int) -> Unit,
         onOpenShaderMenu: (Int) -> Unit,
+        onOpenJumpShapeMenu: (Int) -> Unit,
         onSwitchSubTab: (Boolean) -> Unit
     ) {
         if (showChams) renderChams(canvas, config, colorSlot, onSelectColorSlot, onOpenShaderMenu)
-        else renderJumpCircle(canvas, config)
+        else renderJumpCircle(canvas, config, onOpenJumpShapeMenu)
 
         val style = canvas.style
         for (i in 0 until 2) {
@@ -105,11 +106,20 @@ object CosmeticsPage {
         renderColorPicker(canvas, selectedColor, previewHeight = 30, previewGap = 36, setSelectedColor)
     }
 
-    private fun renderJumpCircle(canvas: GuiCanvas, config: LuxConfig) {
+    private fun renderJumpCircle(
+        canvas: GuiCanvas,
+        config: LuxConfig,
+        onOpenJumpShapeMenu: (Int) -> Unit
+    ) {
         canvas.beginCard(148, "JUMP CIRCLE", 225)
         canvas.toggle("Jump Circle", config.jumpCircle) { config.jumpCircle = !config.jumpCircle }
-        canvas.selector("Shape", config.jumpShape, JumpShape.entries.map { it.displayName }) {
-            config.jumpShape = it
+
+        val shapeName = JumpShape.byIndex(config.jumpShape).displayName
+        if (canvas.matchesSearch("Shape $shapeName")) {
+            canvas.drawSettingRow("Shape", "$shapeName  ›")
+            val shapeTop = canvas.cursorY + 17
+            canvas.addHit(canvas.cursorX, canvas.cursorY - 3, 196, 21) { onOpenJumpShapeMenu(shapeTop) }
+            canvas.cursorY += 23
         }
         canvas.slider("Radius", "${config.jumpRadius / 10f} m", config.jumpRadius, 5, 35) {
             config.jumpRadius = it
