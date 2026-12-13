@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.lux.capture",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MixinWindowHidden",
+    "MixinMinecraftCapture"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

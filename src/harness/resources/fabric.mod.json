@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "lux_capture",
+  "version": "1.0.0",
+  "environment": "client",
+  "mixins": [
+    "capture.mixins.json"
+  ]
+}
