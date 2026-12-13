@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &build-paths
+      - ".github/workflows/build.yml"
+      - "gradle/**"
+      - "src/**"
+      - "build.gradle.kts"
+      - "gradle.properties"
+      - "gradlew"
+      - "settings.gradle.kts"
+  push:
+    branches: ["main"]
+    paths: *build-paths
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Lux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          show-progress: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6.3.0
+        with:
+          java-version: "25"
+          distribution: microsoft
+          verify-signature: true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: Build and verify Lux
+        run: chmod +x gradlew && ./gradlew build captureJar --build-cache
+
+      - name: Upload Lux JAR
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: build/libs/Lux-*.jar
+          if-no-files-found: error
+          archive: false
