@@ -20,15 +20,20 @@ import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.client.renderer.SubmitNodeCollector
 import net.minecraft.client.renderer.SubmitNodeStorage
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher
+import net.minecraft.client.renderer.state.level.CameraRenderState
 import net.minecraft.resources.Identifier
+import org.joml.Matrix4f
 import org.joml.Vector4f
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Optional
 import java.util.OptionalDouble
+import kotlin.math.abs
 import kotlin.math.min
 
-object HeldChams : Feature("Renders procedural shader chams on held first-person items.") {
+object HeldChams : Feature("Renders world-locked green-screen shader chams on held first-person items.") {
+    private const val UNIFORM_SIZE = 128
+
     @JvmField
     val PIPELINE: RenderPipeline = RenderPipeline.builder()
         .withLocation(Identifier.fromNamespaceAndPath(Lux.MOD_ID, "pipeline/held"))
@@ -46,7 +51,8 @@ object HeldChams : Feature("Renders procedural shader chams on held first-person
         .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .build()
 
-    private val values: ByteBuffer = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder())
+    private val values: ByteBuffer = ByteBuffer.allocateDirect(UNIFORM_SIZE).order(ByteOrder.nativeOrder())
+    private val invViewProj = Matrix4f()
     private val items = SubmitNodeStorage()
     private var lastFrame = 0L
     private var shaderSeconds = 0.0
@@ -56,7 +62,7 @@ object HeldChams : Feature("Renders procedural shader chams on held first-person
 
     @JvmStatic
     fun collect(normal: SubmitNodeCollector): SubmitNodeCollector {
-        if (!ConfigManager.currentProfile().chams || RenderSystem.getCompiledPipelineNullable(PIPELINE) == null) {
+        if (!ConfigManager.config.chams || RenderSystem.getCompiledPipelineNullable(PIPELINE) == null) {
             return normal
         }
         pending = true
@@ -64,7 +70,7 @@ object HeldChams : Feature("Renders procedural shader chams on held first-person
     }
 
     @JvmStatic
-    fun draw(renderer: GameRenderer, depth: GpuTextureView) {
+    fun draw(renderer: GameRenderer, camera: CameraRenderState, depth: GpuTextureView) {
         if (!pending) return
         pending = false
 
@@ -74,7 +80,7 @@ object HeldChams : Feature("Renders procedural shader chams on held first-person
         if (currentMask == null) {
             currentMask = TextureTarget("Held item mask", target.width, target.height, GpuFormat.RGBA8_UNORM, null)
             mask = currentMask
-            parameters = gpu.createBuffer({ "Chams" }, GpuBuffer.USAGE_UNIFORM or GpuBuffer.USAGE_COPY_DST, 32)
+            parameters = gpu.createBuffer({ "Chams" }, GpuBuffer.USAGE_UNIFORM or GpuBuffer.USAGE_COPY_DST, UNIFORM_SIZE.toLong())
         } else if (currentMask.width != target.width || currentMask.height != target.height) {
             currentMask.resize(target.width, target.height)
         }
@@ -97,23 +103,40 @@ object HeldChams : Feature("Renders procedural shader chams on held first-person
             }
         }
 
-        val currentProfile = ConfigManager.currentProfile()
+        val currentConfig = ConfigManager.config
         val now = System.nanoTime()
-        if (currentProfile.animateShader && lastFrame != 0L) {
+        if (currentConfig.chamsAnimate && lastFrame != 0L) {
             shaderSeconds += min(0.1, (now - lastFrame) * 1e-9)
         }
         lastFrame = now
 
+        invViewProj.set(camera.projectionMatrix).mul(camera.viewRotationMatrix)
+        if (abs(invViewProj.determinant()) > 1e-6f) {
+            invViewProj.invert()
+        } else {
+            invViewProj.identity()
+        }
+
         values.clear()
-        values.putFloat(ColorUtils.redFloat(currentProfile.tint))
-            .putFloat(ColorUtils.greenFloat(currentProfile.tint))
-            .putFloat(ColorUtils.blueFloat(currentProfile.tint))
-            .putFloat(currentProfile.alpha / 100f)
-            .putFloat(currentProfile.opacity / 100f)
-            .putFloat(currentProfile.shader.toFloat())
-            .putFloat(if (currentProfile.outline) 1f else 0f)
+        values.putFloat(ColorUtils.redFloat(currentConfig.chamsPrimaryColor))
+            .putFloat(ColorUtils.greenFloat(currentConfig.chamsPrimaryColor))
+            .putFloat(ColorUtils.blueFloat(currentConfig.chamsPrimaryColor))
+            .putFloat(currentConfig.chamsEffectStrength / 100f)
+        values.putFloat(ColorUtils.redFloat(currentConfig.chamsBackgroundColor))
+            .putFloat(ColorUtils.greenFloat(currentConfig.chamsBackgroundColor))
+            .putFloat(ColorUtils.blueFloat(currentConfig.chamsBackgroundColor))
+            .putFloat(currentConfig.chamsTextureBlend / 100f)
+        values.putFloat(ColorUtils.redFloat(currentConfig.chamsOutlineColor))
+            .putFloat(ColorUtils.greenFloat(currentConfig.chamsOutlineColor))
+            .putFloat(ColorUtils.blueFloat(currentConfig.chamsOutlineColor))
+            .putFloat(if (currentConfig.chamsOutline) 1f else 0f)
+        values.putFloat(currentConfig.chamsOpacity / 100f)
+            .putFloat(currentConfig.chamsShader.toFloat())
             .putFloat(shaderSeconds.toFloat())
-            .flip()
+            .putFloat(0f)
+        invViewProj.get(64, values)
+        values.position(0)
+        values.limit(UNIFORM_SIZE)
 
         val buffer = parameters ?: return
         encoder.writeToBuffer(buffer.slice(), values)

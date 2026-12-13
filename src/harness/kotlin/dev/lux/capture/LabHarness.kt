@@ -23,7 +23,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
 object LabHarness {
-    private val motionReview = java.lang.Boolean.getBoolean("lux.motion")
     private var opened = false
     private var tick = 0
     private var total = 0
@@ -73,7 +72,7 @@ object LabHarness {
             val sword = ItemStack(Items.DIAMOND_SWORD)
             mc.gameMode?.handleCreativeModeItemAdd(sword, 36)
             player.setItemInHand(InteractionHand.MAIN_HAND, sword)
-            player.xRot = 82f
+            player.xRot = 72f
             player.yRot = 30f
             val server = mc.singleplayerServer
             val center = player.blockPosition().below()
@@ -88,75 +87,35 @@ object LabHarness {
         }
 
         val config = ConfigManager.config
-        if (motionReview) {
-            when (tick) {
-                118 -> config.active = 1
-                155 -> config.active = 2
-                192 -> config.active = 0
-                232 -> mc.gui.setScreen(ClickGuiScreen())
-            }
-            if (currentScreen is ClickGuiScreen) {
-                when (tick) {
-                    240 -> currentScreen.clickAt(45, 120)
-                    248 -> currentScreen.clickAt(466, 325)
-                    260 -> currentScreen.clickAt(465, 85)
-                    279 -> currentScreen.onClose()
-                }
-            }
-            if (tick == 284) {
-                if (!config.current().still || !config.current().sword || !config.current().chams) {
-                    throw AssertionError("Off selection failed")
-                }
-                println("LAB OFF selected, chams on")
-            }
-            if (tick == 305) config.current().animateShader = false
-            if (tick == 330) config.current().sword = false
-            if (tick in setOf(82, 124, 161, 196, 202, 208, 216, 287, 311, 336)) {
-                println("LAB swing $tick")
-                player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true)
-            }
-            if (tick == 364) finish(mc)
-            return
-        }
-
-        if (tick in setOf(86, 139, 180, 216)) {
+        if (tick in setOf(86, 140, 195)) {
             player.jumpFromGround()
             player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true)
         }
-        if (tick == 110 || tick == 240) mc.gui.setScreen(ClickGuiScreen())
+        if (tick in 95..125) {
+            player.yRot += 2.2f
+        }
+        if (tick == 135) {
+            config.chamsShader = 4
+            config.chamsPrimaryColor = 0xff4acc
+            config.jumpShape = 2
+        }
+        if (tick == 190) {
+            config.jumpShape = 1
+            config.jumpMatchChams = true
+        }
+        if (tick == 240) mc.gui.setScreen(ClickGuiScreen())
         if (currentScreen is ClickGuiScreen) {
             when (tick) {
-                118 -> currentScreen.clickAt(292, 84)
-                130, 272 -> currentScreen.onClose()
-                248 -> currentScreen.clickAt(45, 120)
-                256 -> currentScreen.clickAt(224, 108)
-                266 -> currentScreen.clickAt(242, 133)
+                250 -> currentScreen.clickAt(224, 108)
+                260 -> currentScreen.clickAt(242, 133)
+                272 -> currentScreen.onClose()
             }
         }
-        if (tick == 166) config.current().applyTheme(8)
-        if (tick == 204) config.current().applyTheme(13)
-        if (tick == 277) {
-            config.current().applyTheme(5)
-            val block = ItemStack(Items.STONE)
-            mc.gameMode?.handleCreativeModeItemAdd(block, 36)
-            player.setItemInHand(InteractionHand.MAIN_HAND, block)
+        if (tick == 280) {
+            config.chamsOpacity = 55
+            config.chamsTextureBlend = 35
         }
-        if (tick == 296) config.current().shader = 3
-        if (tick == 311) config.current().chams = false
-        if (tick == 326) {
-            config.active = 0
-            config.current().applyTheme(0)
-            config.current().chams = true
-            config.current().alpha = 38
-            config.current().opacity = 0
-            val sword = ItemStack(Items.DIAMOND_SWORD)
-            mc.gameMode?.handleCreativeModeItemAdd(sword, 36)
-            player.setItemInHand(InteractionHand.MAIN_HAND, sword)
-        }
-        if (tick == 345) config.active = 1
-        if (tick == 360) config.active = 2
-        if (tick == 375) config.active = 3
-        if (tick == 402) finish(mc)
+        if (tick == 320) finish(mc)
     }
 
     private fun finish(mc: Minecraft) {
@@ -168,9 +127,8 @@ object LabHarness {
 
     @JvmStatic
     fun capture() {
-        val endTick = if (motionReview) 352 else 390
-        if (tick < 70 || tick >= endTick || System.nanoTime() < nextCaptureNanos) return
-        val interval = if (motionReview) 16_666_667L else 33_333_333L
+        if (tick < 70 || tick >= 310 || System.nanoTime() < nextCaptureNanos) return
+        val interval = 33_333_333L
         nextCaptureNanos = max(nextCaptureNanos, System.nanoTime() - interval * 3 / 4) + interval
         println("FRAME $frame $tick ${System.nanoTime()}")
         val file = dir.resolve(String.format("%05d.png", frame++))

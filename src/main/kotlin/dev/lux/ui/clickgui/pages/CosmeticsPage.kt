@@ -1,27 +1,27 @@
 package dev.lux.ui.clickgui.pages
 
+import dev.lux.config.LuxConfig
 import dev.lux.config.ThemePalette
 import dev.lux.features.impl.cosmetics.chams.ChamsShader
 import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
-import dev.lux.features.impl.cosmetics.sword.SwordMotion
 import dev.lux.ui.clickgui.GuiCanvas
 import dev.lux.utils.ColorUtils
-import kotlin.math.roundToInt
 
 object CosmeticsPage {
-    private val ringColors = listOf("Mint", "Ice", "Lilac", "Gold", "Rose", "Match Item")
-    private val swordModes = listOf("On", "Off", "Vanilla")
-    private val swordTriggers = listOf("Swing", "Use", "Both")
+    private val colorSlotLabels = listOf("Primary", "Background", "Outline")
     private val rgbChannels = listOf("Red", "Green", "Blue")
 
     fun render(
         canvas: GuiCanvas,
+        config: LuxConfig,
         showChams: Boolean,
+        colorSlot: Int,
+        onSelectColorSlot: (Int) -> Unit,
         onOpenShaderMenu: (Int) -> Unit,
         onSwitchSubTab: (Boolean) -> Unit
     ) {
-        if (showChams) renderChams(canvas, onOpenShaderMenu)
-        else renderJumpAndSword(canvas)
+        if (showChams) renderChams(canvas, config, colorSlot, onSelectColorSlot, onOpenShaderMenu)
+        else renderJumpCircle(canvas, config)
 
         val style = canvas.style
         for (i in 0 until 2) {
@@ -29,8 +29,8 @@ object CosmeticsPage {
             val selected = showChams == (i == 0)
             canvas.roundedBox(bx, 312, 211, 30, 9, if (selected) style.accent else style.field, if (selected) 48 else 210)
             canvas.drawText(
-                if (i == 0) "Held Item Chams" else "Jump & Sword",
-                bx + 52,
+                if (i == 0) "Held Item Chams" else "Jump Circle",
+                bx + if (i == 0) 52 else 68,
                 331,
                 13,
                 if (selected) style.accent else style.heading,
@@ -40,14 +40,19 @@ object CosmeticsPage {
         }
     }
 
-    private fun renderChams(canvas: GuiCanvas, onOpenShaderMenu: (Int) -> Unit) {
-        val p = canvas.profile
+    private fun renderChams(
+        canvas: GuiCanvas,
+        config: LuxConfig,
+        colorSlot: Int,
+        onSelectColorSlot: (Int) -> Unit,
+        onOpenShaderMenu: (Int) -> Unit
+    ) {
         val style = canvas.style
 
-        canvas.beginCard(148, "HELD ITEM CHAMS", 222)
-        canvas.toggle("Held Item Chams", p.chams) { p.chams = !p.chams }
+        canvas.beginCard(148, "HELD ITEM CHAMS", 225)
+        canvas.toggle("Held Item Chams", config.chams) { config.chams = !config.chams }
 
-        val shaderName = ChamsShader.entries[p.shader].displayName
+        val shaderName = ChamsShader.entries[config.chamsShader].displayName
         if (canvas.matchesSearch("Shader $shaderName")) {
             canvas.drawSettingRow("Shader", "$shaderName  ›")
             val shaderTop = canvas.cursorY + 17
@@ -55,26 +60,103 @@ object CosmeticsPage {
             canvas.cursorY += 23
         }
 
-        canvas.slider("Item Opacity", "${p.opacity}%", p.opacity, 0, 100) { p.opacity = it }
-        canvas.slider("Effect Alpha", "${p.alpha}%", p.alpha, 0, 100) { p.alpha = it }
-        canvas.toggle("Outline", p.outline) { p.outline = !p.outline }
-        canvas.toggle("Animate Shader", p.animateShader) { p.animateShader = !p.animateShader }
+        canvas.slider("Opacity", "${config.chamsOpacity}%", config.chamsOpacity, 0, 100) {
+            config.chamsOpacity = it
+        }
+        canvas.slider("Texture Blend", "${config.chamsTextureBlend}%", config.chamsTextureBlend, 0, 100) {
+            config.chamsTextureBlend = it
+        }
+        canvas.slider("Effect Strength", "${config.chamsEffectStrength}%", config.chamsEffectStrength, 0, 100) {
+            config.chamsEffectStrength = it
+        }
+        canvas.toggle("Outline", config.chamsOutline) { config.chamsOutline = !config.chamsOutline }
+        canvas.toggle("Animate Shader", config.chamsAnimate) { config.chamsAnimate = !config.chamsAnimate }
 
-        canvas.roundedBox(canvas.cursorX, canvas.cursorY + 6, 194, 30, 7, style.base, 220)
-        canvas.drawText("Match Theme", canvas.cursorX + 55, canvas.cursorY + 25, 12, style.accent, bold = true)
-        canvas.addHit(canvas.cursorX, canvas.cursorY + 6, 194, 30) { p.applyTheme(p.theme) }
+        canvas.beginCard(363, "COLORS", 225)
+        for (i in colorSlotLabels.indices) {
+            val sx = canvas.cursorX + i * 66
+            val active = colorSlot == i
+            canvas.roundedBox(sx, canvas.cursorY, 62, 20, 6, if (active) style.accent else style.base, if (active) 48 else 210)
+            if (active) canvas.border(sx, canvas.cursorY, 62, 20, style.accent)
+            val label = colorSlotLabels[i]
+            val textOffset = when (i) {
+                0 -> 12
+                1 -> 3
+                else -> 13
+            }
+            canvas.drawText(label, sx + textOffset, canvas.cursorY + 14, 10, if (active) style.accent else style.heading, bold = active)
+            canvas.addHit(sx, canvas.cursorY, 62, 20) { onSelectColorSlot(i) }
+        }
+        canvas.cursorY += 26
 
-        canvas.beginCard(363, "HELD ITEM COLOR", 222)
-        canvas.roundedBox(canvas.cursorX, canvas.cursorY, 194, 35, 7, p.tint, 255)
-        canvas.roundedBox(canvas.cursorX + 5, canvas.cursorY + 5, 95, 25, 6, style.base, 220)
-        canvas.drawText(ColorUtils.toHex(p.tint), canvas.cursorX + 14, canvas.cursorY + 22, 13, style.heading, bold = true)
-        canvas.cursorY += 51
+        val selectedColor = when (colorSlot) {
+            1 -> config.chamsBackgroundColor
+            2 -> config.chamsOutlineColor
+            else -> config.chamsPrimaryColor
+        }
+        val setSelectedColor: (Int) -> Unit = { rgb ->
+            when (colorSlot) {
+                1 -> config.chamsBackgroundColor = rgb
+                2 -> config.chamsOutlineColor = rgb
+                else -> config.chamsPrimaryColor = rgb
+            }
+        }
+
+        renderColorPicker(canvas, selectedColor, previewHeight = 30, previewGap = 36, setSelectedColor)
+    }
+
+    private fun renderJumpCircle(canvas: GuiCanvas, config: LuxConfig) {
+        canvas.beginCard(148, "JUMP CIRCLE", 225)
+        canvas.toggle("Jump Circle", config.jumpCircle) { config.jumpCircle = !config.jumpCircle }
+        canvas.selector("Shape", config.jumpShape, JumpShape.entries.map { it.displayName }) {
+            config.jumpShape = it
+        }
+        canvas.slider("Radius", "${config.jumpRadius / 10f} m", config.jumpRadius, 5, 35) {
+            config.jumpRadius = it
+        }
+        canvas.slider("Duration", "${config.jumpDurationTicks * 50} ms", config.jumpDurationTicks, 8, 40) {
+            config.jumpDurationTicks = it
+        }
+        canvas.slider("Glow", "${config.jumpGlow}%", config.jumpGlow, 0, 100) {
+            config.jumpGlow = it
+        }
+        canvas.toggle("Match Chams", config.jumpMatchChams) {
+            config.jumpMatchChams = !config.jumpMatchChams
+        }
+
+        canvas.beginCard(363, "JUMP COLOR", 225)
+        renderColorPicker(canvas, config.effectiveJumpColor(), previewHeight = 35, previewGap = 51) { rgb ->
+            config.jumpColor = rgb
+            config.jumpMatchChams = false
+        }
+    }
+
+    private fun renderColorPicker(
+        canvas: GuiCanvas,
+        currentColor: Int,
+        previewHeight: Int,
+        previewGap: Int,
+        onChange: (Int) -> Unit
+    ) {
+        val style = canvas.style
+        canvas.roundedBox(canvas.cursorX, canvas.cursorY, 194, previewHeight, 7, currentColor, 255)
+        val innerHeight = previewHeight - 10
+        canvas.roundedBox(canvas.cursorX + 5, canvas.cursorY + 5, 95, innerHeight, 6, style.base, 220)
+        canvas.drawText(
+            ColorUtils.toHex(currentColor),
+            canvas.cursorX + 14,
+            canvas.cursorY + 5 + innerHeight / 2 + 4,
+            13,
+            style.heading,
+            bold = true
+        )
+        canvas.cursorY += previewGap
 
         for (i in 0 until 3) {
             val shift = 16 - i * 8
-            val value = (p.tint ushr shift) and 255
+            val value = (currentColor ushr shift) and 255
             canvas.slider(rgbChannels[i], "$value", value, 0, 255) { next ->
-                p.tint = (p.tint and (255 shl shift).inv()) or (next shl shift)
+                onChange((currentColor and (255 shl shift).inv()) or (next shl shift))
             }
         }
 
@@ -83,33 +165,8 @@ object CosmeticsPage {
             val col = canvas.cursorX + index % 7 * 28
             val row = canvas.cursorY + 5 + index / 7 * 23
             canvas.roundedBox(col, row, 24, 18, 6, palette.itemTint, 255)
-            if (p.tint == palette.itemTint) canvas.border(col, row, 24, 18, style.heading)
-            canvas.addHit(col, row, 24, 18) { p.tint = palette.itemTint }
+            if (currentColor == palette.itemTint) canvas.border(col, row, 24, 18, style.heading)
+            canvas.addHit(col, row, 24, 18) { onChange(palette.itemTint) }
         }
-    }
-
-    private fun renderJumpAndSword(canvas: GuiCanvas) {
-        val p = canvas.profile
-
-        canvas.beginCard(148, "JUMP CIRCLE", 206)
-        canvas.toggle("Jump Circle", p.ring) { p.ring = !p.ring }
-        canvas.selector("Color", p.color, ringColors) { p.color = it }
-        canvas.slider("Radius", "${p.radius / 10f} m", p.radius, 5, 35) { p.radius = it }
-        canvas.slider("Duration", "${p.ticks * 50} ms", p.ticks, 8, 40) { p.ticks = it }
-        canvas.slider("Glow", "${(p.density * 1.25).roundToInt()}%", p.density, 16, 80) { p.density = it }
-        canvas.selector("Shape", p.shape, JumpShape.entries.map { it.displayName }) { p.shape = it }
-
-        canvas.beginCard(363, "SWORD", 228)
-        val swordMode = if (!p.sword) 2 else if (p.still) 1 else 0
-        canvas.selector("Animation", swordMode, swordModes) { next ->
-            p.sword = next != 2
-            p.still = next == 1
-        }
-        canvas.selector("Trigger", p.trigger, swordTriggers) { p.trigger = it }
-        canvas.slider("Angle", "${p.angle}°", p.angle, 30, 120) { p.angle = it }
-        canvas.slider("Offset", "${p.offset}", p.offset, 0, 50) { p.offset = it }
-        canvas.slider("Speed", canvas.formatRatio(p.speed), p.speed, 50, 200) { p.speed = it }
-        canvas.selector("Motion", p.motion, SwordMotion.entries.map { it.displayName }) { p.motion = it }
-        canvas.slider("Size", "${p.bladeSize}%", p.bladeSize, 50, 125) { p.bladeSize = it }
     }
 }

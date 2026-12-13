@@ -1,6 +1,5 @@
 package dev.lux.ui.clickgui
 
-import dev.lux.config.Profile
 import dev.lux.utils.ColorUtils
 import java.awt.Color
 import java.awt.Font
@@ -13,7 +12,6 @@ import kotlin.math.sin
 class GuiCanvas(
     val graphics: Graphics2D,
     val style: GuiStyle,
-    val profile: Profile,
     val query: String,
     val hits: MutableList<HitRegion>
 ) {
@@ -31,12 +29,9 @@ class GuiCanvas(
     }
 
     fun drawText(text: String, x: Int, y: Int, size: Int, rgb: Int, bold: Boolean) {
-        val fontName = GuiStyle.FONT_FACES[profile.face]
-        graphics.font = Font(fontName, if (bold) Font.BOLD else Font.PLAIN, size)
-        if (profile.shadow) {
-            graphics.color = Color(0x60000000, true)
-            graphics.drawString(text, x + 1, y + 1)
-        }
+        graphics.font = Font(GuiStyle.FONT_NAME, if (bold) Font.BOLD else Font.PLAIN, size)
+        graphics.color = Color(0x60000000, true)
+        graphics.drawString(text, x + 1, y + 1)
         graphics.color = Color(rgb)
         graphics.drawString(text, x, y)
     }
@@ -45,6 +40,14 @@ class GuiCanvas(
         graphics.color = Color(rgb)
         when (index) {
             0 -> {
+                graphics.drawPolygon(
+                    intArrayOf(x, x + 3, x + 10, x + 13, x + 6),
+                    intArrayOf(y + 4, y + 1, y + 1, y + 4, y + 12),
+                    5
+                )
+                graphics.drawLine(x, y + 4, x + 13, y + 4)
+            }
+            1 -> {
                 graphics.drawOval(x + 2, y + 2, 9, 9)
                 graphics.drawOval(x + 5, y + 5, 3, 3)
                 for (j in 0 until 8) {
@@ -52,19 +55,6 @@ class GuiCanvas(
                     val oy = y + 5 + (6.0 * sin(j * Math.PI / 4.0)).roundToInt()
                     graphics.fillOval(ox, oy, 3, 3)
                 }
-            }
-            1 -> {
-                graphics.drawPolygon(intArrayOf(x, x + 3, x + 10, x + 13, x + 6), intArrayOf(y + 4, y + 1, y + 1, y + 4, y + 12), 5)
-                graphics.drawLine(x, y + 4, x + 13, y + 4)
-            }
-            2 -> {
-                graphics.drawRoundRect(x, y + 2, 14, 9, 3, 3)
-                for (j in 0 until 4) graphics.fillRect(x + 2 + j * 3, y + 4, 2, 2)
-                graphics.fillRect(x + 3, y + 8, 8, 1)
-            }
-            3 -> {
-                graphics.drawOval(x, y, 13, 12)
-                for (j in 0 until 3) graphics.fillOval(x + 2 + j * 3, y + 5 - j % 2 * 3, 2, 2)
             }
             else -> {
                 graphics.drawOval(x, y, 7, 7)
@@ -86,16 +76,15 @@ class GuiCanvas(
     }
 
     fun drawSettingRow(name: String, value: String) {
-        val fontName = GuiStyle.FONT_FACES[profile.face]
-        var size = (profile.size * 0.75f).roundToInt()
+        var size = 12
         while (size > 9) {
-            val nameWidth = graphics.getFontMetrics(Font(fontName, if (profile.bold) Font.BOLD else Font.PLAIN, size)).stringWidth(name)
-            val valueWidth = graphics.getFontMetrics(Font(fontName, Font.PLAIN, size)).stringWidth(value)
+            val nameWidth = graphics.getFontMetrics(Font(GuiStyle.FONT_NAME, Font.BOLD, size)).stringWidth(name)
+            val valueWidth = graphics.getFontMetrics(Font(GuiStyle.FONT_NAME, Font.PLAIN, size)).stringWidth(value)
             if (nameWidth + valueWidth <= 187) break
             size--
         }
-        drawText(name, cursorX, cursorY + 11, size, style.heading, profile.bold)
-        graphics.font = Font(fontName, Font.PLAIN, size)
+        drawText(name, cursorX, cursorY + 11, size, style.heading, bold = true)
+        graphics.font = Font(GuiStyle.FONT_NAME, Font.PLAIN, size)
         drawText(value, cursorX + 195 - graphics.fontMetrics.stringWidth(value), cursorY + 11, size, style.accent, bold = false)
     }
 
@@ -133,6 +122,4 @@ class GuiCanvas(
 
     fun matchesSearch(value: String): Boolean =
         value.lowercase(Locale.ROOT).contains(query.lowercase(Locale.ROOT))
-
-    fun formatRatio(percent: Int): String = String.format(Locale.ROOT, "%.2fx", percent / 100.0)
 }

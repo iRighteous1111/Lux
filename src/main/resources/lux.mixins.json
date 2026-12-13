@@ -7,7 +7,9 @@
     "MixinLivingEntity",
     "MixinFirstPersonHandsAndItemsRenderer",
     "MixinGameRenderer",
-    "MixinRenderPipelines"
+    "MixinLevelRenderer",
+    "MixinRenderPipelines",
+    "RenderTypeAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

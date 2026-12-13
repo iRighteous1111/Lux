@@ -1,7 +1,7 @@
 package dev.lux.ui.clickgui
 
 import com.mojang.blaze3d.platform.InputConstants
-import dev.lux.config.Profile
+import dev.lux.config.LuxConfig
 import dev.lux.config.ThemePalette
 import dev.lux.utils.ColorUtils
 
@@ -15,7 +15,9 @@ data class GuiStyle(
     companion object {
         const val PANEL_WIDTH = 586
         const val PANEL_HEIGHT = 358
-        val FONT_FACES = listOf("Segoe UI", "Arial", "Consolas")
+        const val CORNER_RADIUS = 12.0
+        const val FONT_NAME = "Segoe UI"
+
         val MENU_KEYS = intArrayOf(
             InputConstants.KEY_RSHIFT,
             InputConstants.KEY_INSERT,
@@ -25,8 +27,8 @@ data class GuiStyle(
         )
         val MENU_KEY_NAMES = listOf("Right Shift", "Insert", "F6", "F7", "F8")
 
-        fun fromProfile(profile: Profile): GuiStyle {
-            val accent = ThemePalette.byIndex(profile.theme).uiTone
+        fun fromConfig(config: LuxConfig): GuiStyle {
+            val accent = ThemePalette.byIndex(config.guiTheme).uiTone
             val base = ColorUtils.mix(0x0b0913, accent, 0.065)
             val field = ColorUtils.mix(base, accent, 0.09)
             val muted = ColorUtils.mix(base, accent, 0.68)

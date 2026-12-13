@@ -1,25 +1,58 @@
 package dev.lux.features.impl.cosmetics.jumpcircle
 
+import dev.lux.event.impl.ClientTickEvent
 import dev.lux.event.impl.PlayerJumpEvent
+import dev.lux.event.impl.WorldRenderEvent
 import dev.lux.features.Feature
 
-object JumpCircle : Feature("Spawns an expanding ring beneath the player on jump.") {
+object JumpCircle : Feature("Spawns an expanding vector SDF ring beneath the player on jump.") {
+    data class ActiveRing(
+        val x: Double,
+        val y: Double,
+        val z: Double,
+        val startNanos: Long,
+        val durationNanos: Long,
+        val radiusTenths: Int,
+        val color: Int,
+        val glow: Float,
+        val shape: JumpShape
+    )
+
+    private val activeRings = ArrayList<ActiveRing>()
+
     override fun init() {
         register<PlayerJumpEvent> {
             val currentPlayer = mc.player ?: return@register
-            if (event.entity !== currentPlayer || !profile.ring || currentPlayer.deltaMovement.y <= 0.0) {
+            if (event.entity !== currentPlayer || !config.jumpCircle || currentPlayer.deltaMovement.y <= 0.0) {
                 return@register
             }
 
-            val x = currentPlayer.x
-            val y = currentPlayer.y + 0.055
-            val z = currentPlayer.z
-            mc.particleEngine.add(
-                JumpHaloParticle(mc, x, y, z, profile.ringColor(), profile, profile.density / 80f, false)
+            activeRings.add(
+                ActiveRing(
+                    x = currentPlayer.x,
+                    y = currentPlayer.y + 0.03,
+                    z = currentPlayer.z,
+                    startNanos = System.nanoTime(),
+                    durationNanos = config.jumpDurationTicks * 50_000_000L,
+                    radiusTenths = config.jumpRadius,
+                    color = config.effectiveJumpColor(),
+                    glow = config.jumpGlow / 100f,
+                    shape = JumpShape.byIndex(config.jumpShape)
+                )
             )
-            mc.particleEngine.add(
-                JumpHaloParticle(mc, x, y + 0.008, z, 0xffffff, profile, 1f, true)
-            )
+        }
+
+        register<ClientTickEvent> {
+            if (mc.level == null || !config.jumpCircle) {
+                activeRings.clear()
+            }
+        }
+
+        register<WorldRenderEvent> {
+            if (!config.jumpCircle || activeRings.isEmpty()) return@register
+            val now = System.nanoTime()
+            activeRings.removeIf { now - it.startNanos >= it.durationNanos }
+            JumpCircleRenderer.render(event.camera, event.collector, activeRings, now)
         }
     }
 }

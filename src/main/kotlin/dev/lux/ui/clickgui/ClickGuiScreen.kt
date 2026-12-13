@@ -5,15 +5,12 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.FilterMode
 import dev.lux.Lux
 import dev.lux.config.ConfigManager
-import dev.lux.config.Profile
+import dev.lux.ui.clickgui.GuiStyle.Companion.CORNER_RADIUS
 import dev.lux.ui.clickgui.GuiStyle.Companion.PANEL_HEIGHT
 import dev.lux.ui.clickgui.GuiStyle.Companion.PANEL_WIDTH
-import dev.lux.ui.clickgui.pages.ClickGuiPage
 import dev.lux.ui.clickgui.pages.CosmeticsPage
 import dev.lux.ui.clickgui.pages.GuiPage
-import dev.lux.ui.clickgui.pages.KeybindsPage
-import dev.lux.ui.clickgui.pages.ThemesPage
-import dev.lux.ui.clickgui.popups.ConfigPopup
+import dev.lux.ui.clickgui.pages.GuiSettingsPage
 import dev.lux.ui.clickgui.popups.ShaderPopup
 import dev.lux.utils.ColorUtils
 import net.minecraft.client.Minecraft
@@ -43,49 +40,44 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
     private val hits = mutableListOf<HitRegion>()
 
     private var texture: DynamicTexture? = null
-    private var profile = ConfigManager.currentProfile()
-
     private var left = 0
     private var top = 0
     private var panelWidth = PANEL_WIDTH
     private var panelHeight = PANEL_HEIGHT
 
-    private var page = GuiPage.THEMES
+    private var page = GuiPage.COSMETICS
     private var showChams = true
-    private var focus = 0
+    private var colorSlot = 0
+    private var searchFocused = false
     private var dragX = 0.0
     private var dragY = 0.0
     private var dragging = false
-    private var dropdown = false
     private var shaderMenu = false
     private var shaderTop = 0
     private var dirty = true
     private var activeSlider: HitRegion? = null
-
     private var query = ""
-    private var filter = ""
-    private var notice = ""
-    private var frame = 0L
 
     override fun extractBackground(out: GuiGraphicsExtractor, mx: Int, my: Int, delta: Float) {}
 
     override fun isPauseScreen(): Boolean = false
 
     private fun updateLayout() {
-        profile = ConfigManager.currentProfile()
+        val config = ConfigManager.config
         val scale = min(
             min((width - 2.0) / PANEL_WIDTH, (height - 2.0) / PANEL_HEIGHT),
-            min(width / 1024.0, height / 640.0) * profile.scale / 100.0
+            min(width / 1024.0, height / 640.0)
         )
         panelWidth = max(1, (PANEL_WIDTH * scale).roundToInt())
         panelHeight = max(1, (PANEL_HEIGHT * scale).roundToInt())
-        left = (width - panelWidth) * profile.x / 100
-        top = (height - panelHeight) * profile.y / 100
+        left = (width - panelWidth) * config.panelX / 100
+        top = (height - panelHeight) * config.panelY / 100
     }
 
     private fun paintSurface() {
         hits.clear()
-        val style = GuiStyle.fromProfile(profile)
+        val config = ConfigManager.config
+        val style = GuiStyle.fromConfig(config)
         val graphics = surface.createGraphics()
         graphics.scale(2.0, 2.0)
         graphics.composite = AlphaComposite.Clear
@@ -98,8 +90,8 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
             0.0,
             PANEL_WIDTH.toDouble(),
             PANEL_HEIGHT.toDouble(),
-            profile.corners.toDouble(),
-            profile.corners.toDouble()
+            CORNER_RADIUS,
+            CORNER_RADIUS
         )
         graphics.paint = GradientPaint(
             0f,
@@ -111,17 +103,16 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
         )
         graphics.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT)
 
-        BackdropRenderer.render(graphics, profile, style, frame)
-
-        val canvas = GuiCanvas(graphics, style, profile, query, hits)
+        val canvas = GuiCanvas(graphics, style, query, hits)
         renderChrome(canvas)
 
         when (page) {
-            GuiPage.THEMES -> ThemesPage.render(canvas)
-            GuiPage.CLICK_GUI -> ClickGuiPage.render(canvas)
             GuiPage.COSMETICS -> CosmeticsPage.render(
-                canvas,
+                canvas = canvas,
+                config = config,
                 showChams = showChams,
+                colorSlot = colorSlot,
+                onSelectColorSlot = { colorSlot = it },
                 onOpenShaderMenu = { topY ->
                     shaderTop = topY
                     shaderMenu = true
@@ -131,27 +122,12 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
                     query = ""
                 }
             )
-            GuiPage.KEYBINDS -> KeybindsPage.render(canvas, ConfigManager.config)
+            GuiPage.GUI -> GuiSettingsPage.render(canvas, config)
         }
 
-        if (dropdown) {
-            ConfigPopup.render(
-                canvas = canvas,
-                config = ConfigManager.config,
-                filter = filter,
-                filterFocused = focus == 2,
-                notice = notice,
-                onFocusFilter = { focus = 2 },
-                onNotice = { notice = it },
-                onSelectProfile = { idx ->
-                    ConfigManager.config.active = idx
-                    dropdown = false
-                },
-                onAddProfile = ::addProfile
-            )
-        } else if (shaderMenu) {
-            ShaderPopup.render(canvas, shaderTop) { selectedShader ->
-                profile.shader = selectedShader
+        if (shaderMenu) {
+            ShaderPopup.render(canvas, config, shaderTop) { selectedShader ->
+                config.chamsShader = selectedShader
                 shaderMenu = false
             }
         }
@@ -161,7 +137,6 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
 
     private fun renderChrome(canvas: GuiCanvas) {
         val style = canvas.style
-        val config = ConfigManager.config
 
         canvas.roundedBox(0, 0, 135, PANEL_HEIGHT, 0, 0x040411, 100)
         canvas.roundedBox(134, 0, 1, PANEL_HEIGHT, 0, 0xffffff, 20)
@@ -200,52 +175,19 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
             bold = false
         )
 
-        canvas.roundedBox(148, 12, 124, 22, 6, style.base, 205)
-        canvas.border(154, 18, 10, 10, style.muted)
-        canvas.roundedBox(157, 24, 4, 3, 0, style.muted, 255)
-        canvas.drawText("Config ${config.active + 1}", 180, 27, 13, style.accent, bold = true)
-        canvas.graphics.color = Color(style.accent)
-        if (dropdown) {
-            canvas.graphics.drawLine(254, 21, 258, 25)
-            canvas.graphics.drawLine(258, 25, 262, 21)
-        } else {
-            canvas.graphics.drawLine(257, 19, 261, 23)
-            canvas.graphics.drawLine(261, 23, 257, 27)
-        }
-        canvas.addHit(148, 12, 124, 22) {
-            dropdown = true
-            filter = ""
-            notice = ""
-        }
-
         canvas.roundedBox(426, 12, 148, 22, 6, style.base, 195)
-        canvas.drawIcon(4, 434, 18, style.muted)
+        canvas.drawIcon(2, 434, 18, style.muted)
         val searchLabel = when {
-            focus == 1 -> "$query|"
+            searchFocused -> "$query|"
             query.isEmpty() -> "Search..."
             else -> query
         }
         canvas.drawText(searchLabel, 449, 27, 12, style.muted, bold = true)
-        canvas.addHit(426, 12, 148, 22) { focus = 1 }
-    }
-
-    private fun addProfile(value: Profile) {
-        val config = ConfigManager.config
-        if (config.profiles.size >= 6) {
-            notice = "All six slots in use"
-            return
-        }
-        config.active = config.profiles.size
-        config.profiles = Array(config.active + 1) { index ->
-            if (index < config.profiles.size) config.profiles[index] else value
-        }
-        dropdown = false
-        focus = 0
+        canvas.addHit(426, 12, 148, 22) { searchFocused = true }
     }
 
     override fun extractRenderState(out: GuiGraphicsExtractor, mx: Int, my: Int, delta: Float) {
         updateLayout()
-        val now = System.nanoTime() / 16_666_667L
         var currentTexture = texture
         if (currentTexture == null) {
             currentTexture = object : DynamicTexture(Lux.MOD_NAME, PANEL_WIDTH * 2, PANEL_HEIGHT * 2, true) {
@@ -258,8 +200,7 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
             dirty = true
         }
 
-        if (dirty || (profile.animate && profile.backdrop != 0 && frame != now)) {
-            frame = now
+        if (dirty) {
             paintSurface()
             val pixels = (surface.raster.dataBuffer as DataBufferInt).data
             val target = MemoryUtil.memIntBuffer(currentTexture.pixels.pointer, pixels.size)
@@ -305,7 +246,7 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
 
     fun clickAt(x: Int, y: Int): Boolean {
         dirty = true
-        focus = 0
+        searchFocused = false
         for (region in hits) {
             if (x >= region.x && y >= region.y && x < region.x + region.width && y < region.y + region.height) {
                 region.onInteract(x - region.x)
@@ -313,8 +254,7 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
                 return true
             }
         }
-        if (dropdown || shaderMenu) {
-            dropdown = false
+        if (shaderMenu) {
             shaderMenu = false
             return true
         }
@@ -334,8 +274,9 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
             return true
         }
         if (!dragging) return false
-        profile.x = Math.round(100.0 * (e.x() - dragX) / max(1, width - panelWidth)).toInt().coerceIn(0, 100)
-        profile.y = Math.round(100.0 * (e.y() - dragY) / max(1, height - panelHeight)).toInt().coerceIn(0, 100)
+        val config = ConfigManager.config
+        config.panelX = Math.round(100.0 * (e.x() - dragX) / max(1, width - panelWidth)).toInt().coerceIn(0, 100)
+        config.panelY = Math.round(100.0 * (e.y() - dragY) / max(1, height - panelHeight)).toInt().coerceIn(0, 100)
         return true
     }
 
@@ -350,10 +291,8 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
     }
 
     override fun charTyped(e: CharacterEvent): Boolean {
-        if (focus == 0) return false
-        val ch = e.codepointAsString()
-        if (focus == 1 && query.length < 12) query += ch
-        if (focus == 2 && filter.length < 12) filter += ch
+        if (!searchFocused) return false
+        if (query.length < 12) query += e.codepointAsString()
         dirty = true
         return true
     }
@@ -364,20 +303,18 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
     override fun keyPressed(e: KeyEvent): Boolean {
         dirty = true
         if (e.isEscape) {
-            if (dropdown || shaderMenu) {
-                dropdown = false
+            if (shaderMenu) {
                 shaderMenu = false
-                focus = 0
+                searchFocused = false
             } else {
                 onClose()
             }
             return true
         }
-        if (e.key() == InputConstants.KEY_BACKSPACE) {
-            if (focus == 1) query = trimLastCodePoint(query)
-            if (focus == 2) filter = trimLastCodePoint(filter)
+        if (e.key() == InputConstants.KEY_BACKSPACE && searchFocused) {
+            query = trimLastCodePoint(query)
         }
-        return focus != 0 || super.keyPressed(e)
+        return searchFocused || super.keyPressed(e)
     }
 
     override fun onClose() {

@@ -3,17 +3,48 @@ package dev.lux.config
 import com.mojang.blaze3d.platform.InputConstants
 
 class LuxConfig {
-    @JvmField var schema = 3
-    @JvmField var active = 0
+    @JvmField var schema = 4
     @JvmField var menuKey = InputConstants.KEY_RSHIFT
-    @JvmField var profiles = Array(4) { Profile() }
+    @JvmField var guiTheme = 0
+    @JvmField var panelX = 50
+    @JvmField var panelY = 50
 
-    init {
-        profiles[0].applyTheme(0)
-        profiles[1].applyTheme(1)
-        profiles[2].applyTheme(8)
-        profiles[3].applyTheme(13)
-    }
+    @JvmField var chams = true
+    @JvmField var chamsShader = 0
+    @JvmField var chamsOpacity = 100
+    @JvmField var chamsTextureBlend = 0
+    @JvmField var chamsEffectStrength = 100
+    @JvmField var chamsOutline = true
+    @JvmField var chamsAnimate = true
+    @JvmField var chamsPrimaryColor = 0x22eed2
+    @JvmField var chamsBackgroundColor = 0x070914
+    @JvmField var chamsOutlineColor = 0x7efce8
 
-    fun current(): Profile = profiles[active]
+    @JvmField var jumpCircle = true
+    @JvmField var jumpShape = 0
+    @JvmField var jumpRadius = 15
+    @JvmField var jumpDurationTicks = 20
+    @JvmField var jumpGlow = 65
+    @JvmField var jumpMatchChams = false
+    @JvmField var jumpColor = 0x51ff96
+
+    fun effectiveJumpColor(): Int = if (jumpMatchChams) chamsPrimaryColor else jumpColor
+
+    fun isValid(): Boolean =
+        schema == 4
+            && guiTheme in 0 until ThemePalette.entries.size
+            && panelX in 0..100
+            && panelY in 0..100
+            && chamsShader in 0..4
+            && chamsOpacity in 0..100
+            && chamsTextureBlend in 0..100
+            && chamsEffectStrength in 0..100
+            && chamsPrimaryColor in 0..0xffffff
+            && chamsBackgroundColor in 0..0xffffff
+            && chamsOutlineColor in 0..0xffffff
+            && jumpShape in 0..2
+            && jumpRadius in 5..35
+            && jumpDurationTicks in 8..40
+            && jumpGlow in 0..100
+            && jumpColor in 0..0xffffff
 }

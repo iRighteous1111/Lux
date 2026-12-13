@@ -20,7 +20,7 @@ public abstract class MixinGameRenderer {
         )
     )
     private void lux$draw(CameraRenderState camera, PlayerRenderState player, GpuTextureView depth, CallbackInfo ci) {
-        HeldChams.draw((GameRenderer) (Object) this, depth);
+        HeldChams.draw((GameRenderer) (Object) this, camera, depth);
     }
 
     @Inject(method = "close", at = @At("HEAD"))
