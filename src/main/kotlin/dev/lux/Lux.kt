@@ -1,5 +1,6 @@
 package dev.lux
 
+import dev.lux.commands.LuxCommand
 import dev.lux.config.ConfigManager
 import dev.lux.features.FeatureManager
 import net.fabricmc.api.ClientModInitializer
@@ -20,6 +21,7 @@ object Lux : ClientModInitializer {
     override fun onInitializeClient() {
         ConfigManager.load()
         FeatureManager.initAll()
+        LuxCommand.register()
         logger.info("$MOD_NAME client initialized")
     }
 }

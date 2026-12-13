@@ -15,6 +15,7 @@ val loaderVersion = property("loader_version") as String
 val fabricKotlinVersion = property("fabric_kotlin_version") as String
 val fabricResourceLoaderVersion = property("fabric_resource_loader_version") as String
 val fabricApiBaseVersion = property("fabric_api_base_version") as String
+val fabricCommandApiVersion = property("fabric_command_api_version") as String
 
 group = mavenGroup
 version = "$modVersion+$minecraftVersion"
@@ -32,8 +33,10 @@ dependencies {
     implementation("net.fabricmc:fabric-loader:$loaderVersion")
     implementation("net.fabricmc:fabric-language-kotlin:$fabricKotlinVersion")
     implementation("net.fabricmc.fabric-api:fabric-resource-loader-v1:$fabricResourceLoaderVersion")
+    implementation("net.fabricmc.fabric-api:fabric-command-api-v2:$fabricCommandApiVersion")
 
     include("net.fabricmc.fabric-api:fabric-resource-loader-v1:$fabricResourceLoaderVersion")
+    include("net.fabricmc.fabric-api:fabric-command-api-v2:$fabricCommandApiVersion")
     include("net.fabricmc.fabric-api:fabric-api-base:$fabricApiBaseVersion")
 }
 

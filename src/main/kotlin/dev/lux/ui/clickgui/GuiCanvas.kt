@@ -69,10 +69,10 @@ class GuiCanvas(
 
     fun beginCard(cardX: Int, title: String, height: Int) {
         cursorX = cardX + 8
-        cursorY = 79
-        drawText(title, cardX, 61, 9, style.muted, bold = true)
-        roundedBox(cardX, 67, 211, height, 9, style.field, 165)
-        border(cardX, 67, 211, height, ColorUtils.mix(style.base, style.accent, 0.19))
+        cursorY = 75
+        drawText(title, cardX, 59, 9, style.muted, bold = true)
+        roundedBox(cardX, 65, 211, height, 9, style.field, 165)
+        border(cardX, 65, 211, height, ColorUtils.mix(style.base, style.accent, 0.19))
     }
 
     fun drawSettingRow(name: String, value: String) {
@@ -91,8 +91,8 @@ class GuiCanvas(
     fun selector(name: String, index: Int, values: List<String>, onChange: (Int) -> Unit) {
         if (!matchesSearch("$name ${values[index]}")) return
         drawSettingRow(name, "${values[index]}  ›")
-        addHit(cursorX, cursorY - 3, 196, 21) { onChange((index + 1) % values.size) }
-        cursorY += 23
+        addHit(cursorX, cursorY - 2, 196, 19) { onChange((index + 1) % values.size) }
+        cursorY += 20
     }
 
     fun toggle(name: String, value: Boolean, onToggle: () -> Unit) {
@@ -100,25 +100,27 @@ class GuiCanvas(
         drawSettingRow(name, "")
         roundedBox(cursorX + 176, cursorY + 2, 19, 10, 10, if (value) style.accent else style.muted, 210)
         roundedBox(cursorX + if (value) 185 else 177, cursorY + 3, 8, 8, 8, 0xffffff, 255)
-        addHit(cursorX, cursorY - 3, 196, 21) { onToggle() }
-        cursorY += 23
+        addHit(cursorX, cursorY - 2, 196, 19) { onToggle() }
+        cursorY += 20
     }
 
     fun slider(name: String, label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
         if (!matchesSearch("$name $label")) return
         drawSettingRow(name, label)
         val pos = (194f * (value - min) / (max - min)).roundToInt()
-        roundedBox(cursorX, cursorY + 16, 194, 4, 4, 0xffffff, 52)
-        roundedBox(cursorX, cursorY + 16, pos, 4, 4, style.accent, 235)
-        roundedBox(cursorX + pos - 4, cursorY + 14, 8, 8, 8, style.accent, 255)
+        roundedBox(cursorX, cursorY + 15, 194, 4, 4, 0xffffff, 52)
+        roundedBox(cursorX, cursorY + 15, pos, 4, 4, style.accent, 235)
+        roundedBox(cursorX + pos - 4, cursorY + 13, 8, 8, 8, style.accent, 255)
         hits.add(
-            HitRegion(cursorX, cursorY + 10, 194, 15, { offset ->
+            HitRegion(cursorX, cursorY + 9, 194, 14, { offset ->
                 val clamped = offset.coerceIn(0, 194)
                 onChange(min + (clamped * (max - min) / 194f).roundToInt())
             }, isSlider = true)
         )
-        cursorY += 30
+        cursorY += 26
     }
+
+    fun formatRatio(percent: Int): String = String.format(Locale.ROOT, "%.2fx", percent / 100.0)
 
     fun matchesSearch(value: String): Boolean =
         value.lowercase(Locale.ROOT).contains(query.lowercase(Locale.ROOT))

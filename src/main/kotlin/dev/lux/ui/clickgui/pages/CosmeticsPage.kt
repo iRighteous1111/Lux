@@ -28,16 +28,16 @@ object CosmeticsPage {
         for (i in 0 until 2) {
             val bx = 148 + 215 * i
             val selected = showChams == (i == 0)
-            canvas.roundedBox(bx, 312, 211, 30, 9, if (selected) style.accent else style.field, if (selected) 48 else 210)
+            canvas.roundedBox(bx, 314, 211, 28, 9, if (selected) style.accent else style.field, if (selected) 48 else 210)
             canvas.drawText(
                 if (i == 0) "Held Item Chams" else "Jump Circle",
                 bx + if (i == 0) 52 else 68,
-                331,
+                332,
                 13,
                 if (selected) style.accent else style.heading,
                 bold = true
             )
-            canvas.addHit(bx, 312, 211, 30) { onSwitchSubTab(i == 0) }
+            canvas.addHit(bx, 314, 211, 28) { onSwitchSubTab(i == 0) }
         }
     }
 
@@ -50,15 +50,15 @@ object CosmeticsPage {
     ) {
         val style = canvas.style
 
-        canvas.beginCard(148, "HELD ITEM CHAMS", 225)
+        canvas.beginCard(148, "HELD ITEM CHAMS", 240)
         canvas.toggle("Held Item Chams", config.chams) { config.chams = !config.chams }
 
         val shaderName = ChamsShader.entries[config.chamsShader].displayName
         if (canvas.matchesSearch("Shader $shaderName")) {
             canvas.drawSettingRow("Shader", "$shaderName  ›")
             val shaderTop = canvas.cursorY + 17
-            canvas.addHit(canvas.cursorX, canvas.cursorY - 3, 196, 21) { onOpenShaderMenu(shaderTop) }
-            canvas.cursorY += 23
+            canvas.addHit(canvas.cursorX, canvas.cursorY - 2, 196, 19) { onOpenShaderMenu(shaderTop) }
+            canvas.cursorY += 20
         }
 
         canvas.slider("Opacity", "${config.chamsOpacity}%", config.chamsOpacity, 0, 100) {
@@ -70,10 +70,16 @@ object CosmeticsPage {
         canvas.slider("Effect Strength", "${config.chamsEffectStrength}%", config.chamsEffectStrength, 0, 100) {
             config.chamsEffectStrength = it
         }
+        canvas.slider("Anim Speed", canvas.formatRatio(config.chamsSpeed), config.chamsSpeed, 0, 300) {
+            config.chamsSpeed = it
+        }
+        canvas.slider("Motion Amount", "${config.chamsMotion}%", config.chamsMotion, 0, 300) {
+            config.chamsMotion = it
+        }
         canvas.toggle("Outline", config.chamsOutline) { config.chamsOutline = !config.chamsOutline }
         canvas.toggle("Animate Shader", config.chamsAnimate) { config.chamsAnimate = !config.chamsAnimate }
 
-        canvas.beginCard(363, "COLORS", 225)
+        canvas.beginCard(363, "COLORS", 240)
         for (i in colorSlotLabels.indices) {
             val sx = canvas.cursorX + i * 66
             val active = colorSlot == i
@@ -111,15 +117,15 @@ object CosmeticsPage {
         config: LuxConfig,
         onOpenJumpShapeMenu: (Int) -> Unit
     ) {
-        canvas.beginCard(148, "JUMP CIRCLE", 225)
+        canvas.beginCard(148, "JUMP CIRCLE", 240)
         canvas.toggle("Jump Circle", config.jumpCircle) { config.jumpCircle = !config.jumpCircle }
 
         val shapeName = JumpShape.byIndex(config.jumpShape).displayName
         if (canvas.matchesSearch("Shape $shapeName")) {
             canvas.drawSettingRow("Shape", "$shapeName  ›")
             val shapeTop = canvas.cursorY + 17
-            canvas.addHit(canvas.cursorX, canvas.cursorY - 3, 196, 21) { onOpenJumpShapeMenu(shapeTop) }
-            canvas.cursorY += 23
+            canvas.addHit(canvas.cursorX, canvas.cursorY - 2, 196, 19) { onOpenJumpShapeMenu(shapeTop) }
+            canvas.cursorY += 20
         }
         canvas.slider("Radius", "${config.jumpRadius / 10f} m", config.jumpRadius, 5, 35) {
             config.jumpRadius = it
@@ -134,7 +140,7 @@ object CosmeticsPage {
             config.jumpMatchChams = !config.jumpMatchChams
         }
 
-        canvas.beginCard(363, "JUMP COLOR", 225)
+        canvas.beginCard(363, "JUMP COLOR", 240)
         renderColorPicker(canvas, config.effectiveJumpColor(), previewHeight = 35, previewGap = 51) { rgb ->
             config.jumpColor = rgb
             config.jumpMatchChams = false

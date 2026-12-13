@@ -117,7 +117,7 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
         val now = System.nanoTime()
         val dt = if (lastFrame != 0L) min(0.1, (now - lastFrame) * 1e-9) else 0.0
         if (currentConfig.chamsAnimate && lastFrame != 0L) {
-            shaderSeconds += dt
+            shaderSeconds += dt * (currentConfig.chamsSpeed / 100.0)
         }
         lastFrame = now
 
@@ -139,14 +139,15 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
             if (dYaw > 180f) dYaw -= 360f
             if (dYaw < -180f) dYaw += 360f
             val dPitch = pitch - prevPitch
+            val motionScale = currentConfig.chamsMotion / 100.0
 
-            targetX += dYaw * 0.0042
-            targetY -= dPitch * 0.0042
+            targetX += dYaw * 0.0042 * motionScale
+            targetY -= dPitch * 0.0042 * motionScale
 
             val yawRad = Math.toRadians(yaw.toDouble())
             val strafe = dx * (-cos(yawRad)) + dz * (-sin(yawRad))
-            targetX += strafe * 0.032
-            targetY += dy * 0.038
+            targetX += strafe * 0.032 * motionScale
+            targetY += dy * 0.038 * motionScale
 
             prevYaw = yaw
             prevPitch = pitch

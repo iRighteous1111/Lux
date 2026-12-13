@@ -5,7 +5,7 @@ import dev.lux.features.impl.cosmetics.chams.ChamsShader
 import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
 
 class LuxConfig {
-    @JvmField var schema = 4
+    @JvmField var schema = 5
     @JvmField var menuKey = InputConstants.KEY_RSHIFT
     @JvmField var guiTheme = 0
     @JvmField var panelX = 50
@@ -16,6 +16,8 @@ class LuxConfig {
     @JvmField var chamsOpacity = 100
     @JvmField var chamsTextureBlend = 0
     @JvmField var chamsEffectStrength = 100
+    @JvmField var chamsSpeed = 100
+    @JvmField var chamsMotion = 100
     @JvmField var chamsOutline = true
     @JvmField var chamsAnimate = true
     @JvmField var chamsPrimaryColor = 0x22eed2
@@ -33,7 +35,7 @@ class LuxConfig {
     fun effectiveJumpColor(): Int = if (jumpMatchChams) chamsPrimaryColor else jumpColor
 
     fun isValid(): Boolean =
-        schema == 4
+        schema == 5
             && guiTheme in 0 until ThemePalette.entries.size
             && panelX in 0..100
             && panelY in 0..100
@@ -41,6 +43,8 @@ class LuxConfig {
             && chamsOpacity in 0..100
             && chamsTextureBlend in 0..100
             && chamsEffectStrength in 0..100
+            && chamsSpeed in 0..300
+            && chamsMotion in 0..300
             && chamsPrimaryColor in 0..0xffffff
             && chamsBackgroundColor in 0..0xffffff
             && chamsOutlineColor in 0..0xffffff

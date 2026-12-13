@@ -56,6 +56,14 @@ object ConfigManager {
             val input = Files.readString(path)
             try {
                 val tree = gson.fromJson(input, JsonElement::class.java)
+                if (tree != null && tree.isJsonObject) {
+                    val obj = tree.asJsonObject
+                    if (obj.has("schema") && "4" == obj.get("schema").toString()) {
+                        if (!obj.has("chamsSpeed")) obj.addProperty("chamsSpeed", 100)
+                        if (!obj.has("chamsMotion")) obj.addProperty("chamsMotion", 100)
+                        obj.addProperty("schema", 5)
+                    }
+                }
                 val loaded = gson.fromJson(tree, LuxConfig::class.java)
                 if (loaded != null && loaded.isValid() && tree == gson.toJsonTree(loaded)) {
                     return loaded

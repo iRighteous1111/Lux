@@ -4,9 +4,9 @@ Client-side cosmetic enhancement mod for Minecraft 26.3 (Fabric + Kotlin).
 
 ## Features & Controls
 
-Press **Right Shift** in a world to open the Lux ClickGUI (rebindable under **GUI**). Drag the top bar to reposition it.
+Press **Right Shift** or run **`/lux`** in chat to open the Lux ClickGUI (rebindable under **GUI**). Drag the top bar to reposition it.
 
-- **Cosmetics → Held Item Chams**: Screen-space green-screen shader overlay with smooth damped look/movement parallax and instant item-swing reveal across 12 GLSL shaders (`Nebula`, `Shadowy Cloaked`, `Topo`, `Sample`, `Retrowave Grid`, `Plasma`, `Voronoi`, `Aurora`, `Hexgrid`, `Galaxy`, `Circuit`, `Liquid Marble`). Includes `Opacity`, `Texture Blend`, `Effect Strength`, `Outline`, `Animate Shader`, and RGB + swatch pickers for `Primary`, `Background`, and `Outline`.
+- **Cosmetics → Held Item Chams**: Screen-space green-screen shader overlay with smooth damped look/movement parallax and instant item-swing reveal across 12 GLSL shaders (`Nebula`, `Shadowy Cloaked`, `Topo`, `Sample`, `Retrowave Grid`, `Plasma`, `Voronoi`, `Aurora`, `Hexgrid`, `Galaxy`, `Circuit`, `Liquid Marble`). Includes `Opacity`, `Texture Blend`, `Effect Strength`, `Anim Speed`, `Motion Amount`, `Outline`, `Animate Shader`, and RGB + swatch pickers for `Primary`, `Background`, and `Outline`.
 - **Cosmetics → Jump Circle**: Analytical vector SDF shader shapes (`Circle`, `Ripple`, `Star`, `Pentagram`, `Hexagon`, `Octagon`, `Diamond`, `Flower`, `Spiral`, `Crosshair`, `Pulse Wave`, `Rune`, plus `Random` per jump) with crisp resolution-independent edges, `Radius`, `Duration`, `Glow`, `Match Chams`, and RGB + swatch color picker.
 - **GUI**: Menu keybind selector, position reset, and 14 GUI theme presets. Saved atomically to `config/lux.json`.
 

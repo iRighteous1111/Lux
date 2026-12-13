@@ -30,7 +30,10 @@ fun main() {
 
     var config = ConfigManager.loadFrom(file)
     checkTrue(config.isValid())
-    checkTrue(config.chams && config.jumpCircle && config.chamsOpacity == 100 && config.chamsTextureBlend == 0)
+    checkTrue(
+        config.chams && config.jumpCircle && config.chamsOpacity == 100
+            && config.chamsTextureBlend == 0 && config.chamsSpeed == 100 && config.chamsMotion == 100
+    )
 
     config.guiTheme = 5
     config.panelX = 24
@@ -39,6 +42,8 @@ fun main() {
     config.chamsOpacity = 85
     config.chamsTextureBlend = 20
     config.chamsEffectStrength = 90
+    config.chamsSpeed = 165
+    config.chamsMotion = 140
     config.chamsOutline = false
     config.chamsAnimate = false
     config.chamsPrimaryColor = 0xff4acc
@@ -60,6 +65,14 @@ fun main() {
     config = ConfigManager.loadFrom(file)
     checkTrue(expected == ConfigManager.gson.toJson(config))
 
+    val v4Json = ConfigManager.gson.toJsonTree(config).asJsonObject
+    v4Json.addProperty("schema", 4)
+    v4Json.remove("chamsSpeed")
+    v4Json.remove("chamsMotion")
+    Files.writeString(file, v4Json.toString())
+    val migratedV4 = ConfigManager.loadFrom(file)
+    checkTrue(migratedV4.schema == 5 && migratedV4.chamsSpeed == 100 && migratedV4.chamsMotion == 100)
+
     var invalidCount = 0
     val invalidInputs = listOf(
         "{",
@@ -67,10 +80,12 @@ fun main() {
         "[]",
         "{}",
         "x".repeat(65537),
-        expected.replace("\"schema\": 4", "\"schema\": 9"),
+        expected.replace("\"schema\": 5", "\"schema\": 9"),
         expected.replace("\"guiTheme\": 5", "\"guiTheme\": 99"),
         expected.replace("\"chamsShader\": ${ChamsShader.entries.lastIndex}", "\"chamsShader\": 99"),
         expected.replace("\"chamsOpacity\": 85", "\"chamsOpacity\": 150"),
+        expected.replace("\"chamsSpeed\": 165", "\"chamsSpeed\": 500"),
+        expected.replace("\"chamsMotion\": 140", "\"chamsMotion\": 500"),
         expected.replace("\"jumpShape\": ${JumpShape.entries.lastIndex}", "\"jumpShape\": 99"),
         expected.replace("\"chamsOutline\": false", "\"chamsOutline\": \"false\"")
     )
