@@ -9,13 +9,13 @@ object CosmeticsPage {
     fun renderChams(
         canvas: GuiCanvas,
         config: LuxConfig,
-        contentX: Int,
-        contentY: Int,
-        contentW: Int,
-        onOpenShaderMenu: (Int, Int) -> Unit,
-        onOpenColorPicker: (Int, Int, Int) -> Unit
+        contentX: Float,
+        contentY: Float,
+        contentW: Float,
+        onOpenShaderMenu: (Float, Float) -> Unit,
+        onOpenColorPicker: (Int, Float, Float) -> Unit
     ) {
-        canvas.beginSection(contentX, contentY, contentW, 224, "Held Item Chams")
+        canvas.beginSection(contentX, contentY, contentW, 218f, "Held Item Chams")
         canvas.toggle("chams_enabled", "Enabled", config.chams) { config.chams = !config.chams }
 
         val shaderName = ChamsShader.entries[config.chamsShader].displayName
@@ -41,17 +41,17 @@ object CosmeticsPage {
         canvas.toggle("chams_outline", "Outline", config.chamsOutline) { config.chamsOutline = !config.chamsOutline }
         canvas.toggle("chams_animate", "Animate Shader", config.chamsAnimate) { config.chamsAnimate = !config.chamsAnimate }
 
-        canvas.beginSection(contentX, contentY + 230, contentW, 48, "Colors")
-        val pillW = 128
-        val gap = 6
-        val baseY = contentY + 247
+        canvas.beginSection(contentX, contentY + 224f, contentW, 48f, "Colors")
+        val pillW = 120f
+        val gap = 7f
+        val baseY = contentY + 247f
         canvas.colorPill("chams_primary", "Primary", config.chamsPrimaryColor, canvas.cursorX, baseY, pillW) { ax, ay ->
             onOpenColorPicker(0, ax, ay)
         }
-        canvas.colorPill("chams_bg", "Background", config.chamsBackgroundColor, canvas.cursorX + pillW + gap, baseY, pillW) { ax, ay ->
+        canvas.colorPill("chams_bg", "BG", config.chamsBackgroundColor, canvas.cursorX + pillW + gap, baseY, pillW) { ax, ay ->
             onOpenColorPicker(1, ax, ay)
         }
-        canvas.colorPill("chams_outline_col", "Outline", config.chamsOutlineColor, canvas.cursorX + (pillW + gap) * 2, baseY, pillW) { ax, ay ->
+        canvas.colorPill("chams_outline_col", "Outline", config.chamsOutlineColor, canvas.cursorX + (pillW + gap) * 2f, baseY, pillW) { ax, ay ->
             onOpenColorPicker(2, ax, ay)
         }
     }
@@ -59,13 +59,13 @@ object CosmeticsPage {
     fun renderJumpCircle(
         canvas: GuiCanvas,
         config: LuxConfig,
-        contentX: Int,
-        contentY: Int,
-        contentW: Int,
-        onOpenShapeMenu: (Int, Int) -> Unit,
-        onOpenColorPicker: (Int, Int, Int) -> Unit
+        contentX: Float,
+        contentY: Float,
+        contentW: Float,
+        onOpenShapeMenu: (Float, Float) -> Unit,
+        onOpenColorPicker: (Int, Float, Float) -> Unit
     ) {
-        canvas.beginSection(contentX, contentY, contentW, 186, "Jump Circle")
+        canvas.beginSection(contentX, contentY, contentW, 180f, "Jump Circle")
         canvas.toggle("jump_enabled", "Enabled", config.jumpCircle) { config.jumpCircle = !config.jumpCircle }
 
         val shapeName = JumpShape.byIndex(config.jumpShape).displayName

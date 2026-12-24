@@ -12,6 +12,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 public abstract class MixinGameRenderer {
+    @Inject(method = "renderItemInHand", at = @At("HEAD"))
+    private void lux$beginHandPass(CameraRenderState camera, PlayerRenderState player, GpuTextureView depth, CallbackInfo ci) {
+        HeldChams.beginHandPass();
+    }
+
     @Inject(
         method = "renderItemInHand",
         at = @At(
@@ -21,6 +26,11 @@ public abstract class MixinGameRenderer {
     )
     private void lux$draw(CameraRenderState camera, PlayerRenderState player, GpuTextureView depth, CallbackInfo ci) {
         HeldChams.draw((GameRenderer) (Object) this, camera, depth);
+    }
+
+    @Inject(method = "renderItemInHand", at = @At("RETURN"))
+    private void lux$endHandPass(CameraRenderState camera, PlayerRenderState player, GpuTextureView depth, CallbackInfo ci) {
+        HeldChams.endHandPass();
     }
 
     @Inject(method = "close", at = @At("HEAD"))

@@ -7,7 +7,7 @@ import dev.lux.event.EventBus
 import dev.lux.event.priority.EventPriority
 import dev.lux.features.impl.cosmetics.chams.ChamsShader
 import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
-import dev.lux.ui.clickgui.UiAnimator
+import dev.lux.ui.utils.UiAnimator
 import dev.lux.utils.ColorUtils
 import dev.lux.utils.MathUtils
 import java.nio.file.Files

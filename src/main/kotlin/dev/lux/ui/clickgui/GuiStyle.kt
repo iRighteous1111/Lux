@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants
 import dev.lux.config.LuxConfig
 import dev.lux.config.ThemePalette
 import dev.lux.utils.ColorUtils
-import java.awt.GraphicsEnvironment
 
 data class GuiStyle(
     val accent: Int,
@@ -19,9 +18,10 @@ data class GuiStyle(
     val muted: Int
 ) {
     companion object {
-        const val PANEL_WIDTH = 600
-        const val PANEL_HEIGHT = 364
-        const val CORNER_RADIUS = 10.0
+        const val PANEL_WIDTH = 560f
+        const val PANEL_HEIGHT = 344f
+        const val SIDEBAR_WIDTH = 138f
+        const val HEADER_HEIGHT = 32f
 
         val MENU_KEYS = intArrayOf(
             InputConstants.KEY_RSHIFT,
@@ -31,27 +31,6 @@ data class GuiStyle(
             InputConstants.KEY_F8
         )
         val MENU_KEY_NAMES = listOf("Right Shift", "Insert", "F6", "F7", "F8")
-
-        private val availableFonts: Set<String> by lazy {
-            runCatching {
-                GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames.toSet()
-            }.getOrDefault(emptySet())
-        }
-
-        val UI_FONT: String by lazy {
-            pickFont(listOf("Inter", "Segoe UI Variable Text", "Segoe UI"), "SansSerif")
-        }
-
-        val UI_SEMIBOLD_FONT: String by lazy {
-            pickFont(listOf("Inter Medium", "Segoe UI Variable Text Semibold", "Segoe UI Semibold"), UI_FONT)
-        }
-
-        val MONO_FONT: String by lazy {
-            pickFont(listOf("JetBrains Mono", "Cascadia Mono", "Consolas"), "Monospaced")
-        }
-
-        private fun pickFont(candidates: List<String>, fallback: String): String =
-            candidates.firstOrNull { it in availableFonts } ?: fallback
 
         fun fromConfig(config: LuxConfig): GuiStyle {
             val accent = ThemePalette.byIndex(config.guiTheme).uiTone

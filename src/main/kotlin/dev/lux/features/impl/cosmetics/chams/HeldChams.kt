@@ -2,6 +2,7 @@ package dev.lux.features.impl.cosmetics.chams
 
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout
@@ -20,8 +21,11 @@ import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.client.renderer.SubmitNodeCollector
 import net.minecraft.client.renderer.SubmitNodeStorage
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher
+import net.minecraft.client.renderer.item.ItemStackRenderState
 import net.minecraft.client.renderer.state.level.CameraRenderState
+import net.minecraft.client.resources.model.geometry.ItemQuads
 import net.minecraft.resources.Identifier
+import net.minecraft.world.item.ItemDisplayContext
 import org.joml.Vector4f
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -46,9 +50,7 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
                 .withUniform("Chams", UniformType.UNIFORM_BUFFER)
                 .build()
         )
-        .withColorTargetState(
-            ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), GpuFormat.RGBA8_UNORM, 7)
-        )
+        .withColorTargetState(ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), GpuFormat.RGBA8_UNORM, 7))
         .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .build()
 
@@ -68,19 +70,52 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
     private var smoothY = 0.0
     private var mask: TextureTarget? = null
     private var parameters: GpuBuffer? = null
+    private var inHandPass = false
+    private var redirectingDirect = false
     private var pending = false
 
     @JvmStatic
+    fun beginHandPass() {
+        inHandPass = ConfigManager.config.chams && RenderSystem.getCompiledPipelineNullable(PIPELINE) != null
+    }
+
+    @JvmStatic
+    fun endHandPass() {
+        inHandPass = false
+    }
+
+    @JvmStatic
     fun collect(normal: SubmitNodeCollector): SubmitNodeCollector {
-        if (!ConfigManager.config.chams || RenderSystem.getCompiledPipelineNullable(PIPELINE) == null) {
-            return normal
-        }
+        if (!inHandPass) return normal
         pending = true
         return items
     }
 
     @JvmStatic
+    fun redirectDirectItem(
+        poseStack: PoseStack,
+        displayContext: ItemDisplayContext,
+        light: Int,
+        overlay: Int,
+        outlineColor: Int,
+        tintLayers: IntArray,
+        itemQuads: ItemQuads,
+        foilType: ItemStackRenderState.FoilType
+    ): Boolean {
+        if (!inHandPass || redirectingDirect) return false
+        redirectingDirect = true
+        pending = true
+        return try {
+            items.submitItem(poseStack, displayContext, light, overlay, outlineColor, tintLayers, itemQuads, foilType)
+            true
+        } finally {
+            redirectingDirect = false
+        }
+    }
+
+    @JvmStatic
     fun draw(renderer: GameRenderer, camera: CameraRenderState, depth: GpuTextureView) {
+        inHandPass = false
         if (!pending) return
         pending = false
 
@@ -113,6 +148,23 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
             }
         }
 
+        updateUniforms(camera)
+
+        val buffer = parameters ?: return
+        encoder.writeToBuffer(buffer.slice(), values)
+        encoder.createRenderPass({ "Held item composite" }, targetColor, Optional.empty()).use { pass ->
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE))
+            pass.setUniform(
+                "ItemSampler",
+                maskColor,
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+            )
+            pass.setUniform("Chams", buffer)
+            pass.draw(3, 1, 0, 0)
+        }
+    }
+
+    private fun updateUniforms(camera: CameraRenderState) {
         val currentConfig = ConfigManager.config
         val now = System.nanoTime()
         val dt = if (lastFrame != 0L) min(0.1, (now - lastFrame) * 1e-9) else 0.0
@@ -182,19 +234,6 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
             .putFloat(0f)
             .putFloat(0f)
         values.flip()
-
-        val buffer = parameters ?: return
-        encoder.writeToBuffer(buffer.slice(), values)
-        encoder.createRenderPass({ "Held item composite" }, targetColor, Optional.empty()).use { pass ->
-            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE))
-            pass.setUniform(
-                "ItemSampler",
-                maskColor,
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
-            )
-            pass.setUniform("Chams", buffer)
-            pass.draw(3, 1, 0, 0)
-        }
     }
 
     @JvmStatic
@@ -203,6 +242,8 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
         parameters?.close()
         mask = null
         parameters = null
+        inHandPass = false
+        redirectingDirect = false
         pending = false
         hasTracking = false
         lastFrame = 0L

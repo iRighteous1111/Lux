@@ -1,234 +1,179 @@
 package dev.lux.ui.clickgui
 
+import dev.lux.ui.utils.UiAnimator
 import dev.lux.utils.ColorUtils
-import java.awt.BasicStroke
-import java.awt.Color
-import java.awt.Font
-import java.awt.Graphics2D
-import java.awt.RenderingHints
+import dev.lux.utils.render.Render2D
+import dev.lux.utils.render.Render2D.drawBorder
+import dev.lux.utils.render.Render2D.drawLine
+import dev.lux.utils.render.Render2D.drawRect
+import dev.lux.utils.render.Render2D.drawRoundedRect
+import dev.lux.utils.render.Render2D.drawText
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import java.util.Locale
 import kotlin.math.roundToInt
 
 class GuiCanvas(
-    val graphics: Graphics2D,
+    val ctx: GuiGraphicsExtractor,
     val style: GuiStyle,
     val animator: UiAnimator,
     val query: String,
-    val hoverX: Int,
-    val hoverY: Int,
+    val mouseX: Float,
+    val mouseY: Float,
     val hits: MutableList<HitRegion>
 ) {
-    var cursorX = 0
-    var cursorY = 0
-    var contentWidth = 0
+    var cursorX = 0f
+    var cursorY = 0f
+    var contentWidth = 0f
 
-    init {
-        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-        graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
-        graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-        graphics.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
-    }
+    fun isHovered(x: Float, y: Float, width: Float, height: Float): Boolean =
+        mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height
 
-    fun isHovered(x: Int, y: Int, width: Int, height: Int): Boolean =
-        hoverX in x until (x + width) && hoverY in y until (y + height)
+    fun argb(rgb: Int, alpha: Int = 255): Int = ColorUtils.withAlpha(rgb, alpha.coerceIn(0, 255))
 
-    fun roundedBox(x: Int, y: Int, width: Int, height: Int, radius: Int, rgb: Int, alpha: Int = 255) {
-        graphics.color = Color(ColorUtils.withAlpha(rgb, alpha), true)
-        graphics.fillRoundRect(x, y, width, height, radius, radius)
-    }
-
-    fun border(x: Int, y: Int, width: Int, height: Int, radius: Int, rgb: Int, alpha: Int = 255) {
-        graphics.color = Color(ColorUtils.withAlpha(rgb, alpha), true)
-        graphics.stroke = BasicStroke(1f)
-        graphics.drawRoundRect(x, y, width - 1, height - 1, radius, radius)
-    }
-
-    fun drawText(
-        text: String,
-        x: Int,
-        y: Int,
-        size: Float,
-        rgb: Int,
-        semibold: Boolean = false,
-        mono: Boolean = false,
-        alpha: Int = 255
-    ) {
-        val family = when {
-            mono -> GuiStyle.MONO_FONT
-            semibold -> GuiStyle.UI_SEMIBOLD_FONT
-            else -> GuiStyle.UI_FONT
-        }
-        graphics.font = Font(family, Font.PLAIN, 12).deriveFont(size)
-        graphics.color = Color(ColorUtils.withAlpha(rgb, alpha), true)
-        graphics.drawString(text, x, y)
-    }
-
-    fun stringWidth(text: String, size: Float, semibold: Boolean = false, mono: Boolean = false): Int {
-        val family = when {
-            mono -> GuiStyle.MONO_FONT
-            semibold -> GuiStyle.UI_SEMIBOLD_FONT
-            else -> GuiStyle.UI_FONT
-        }
-        return graphics.getFontMetrics(Font(family, Font.PLAIN, 12).deriveFont(size)).stringWidth(text)
-    }
-
-    fun drawNavIcon(index: Int, x: Int, y: Int, rgb: Int) {
-        graphics.color = Color(rgb)
-        graphics.stroke = BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        when (index) {
-            0 -> {
-                // Sparkle icon for Held Item Chams
-                graphics.drawLine(x + 6, y + 1, x + 6, y + 11)
-                graphics.drawLine(x + 1, y + 6, x + 11, y + 6)
-                graphics.drawLine(x + 3, y + 3, x + 9, y + 9)
-                graphics.drawLine(x + 9, y + 3, x + 3, y + 9)
-            }
-            1 -> {
-                // Concentric rings icon for Jump Circle
-                graphics.drawOval(x + 1, y + 1, 10, 10)
-                graphics.drawOval(x + 4, y + 4, 4, 4)
-            }
-            2 -> {
-                // Sliders icon for GUI preferences
-                graphics.drawLine(x + 1, y + 3, x + 11, y + 3)
-                graphics.drawLine(x + 1, y + 9, x + 11, y + 9)
-                graphics.fillOval(x + 7, y + 1, 4, 4)
-                graphics.fillOval(x + 2, y + 7, 4, 4)
-            }
-            else -> {
-                // Search icon
-                graphics.drawOval(x + 1, y + 1, 7, 7)
-                graphics.drawLine(x + 7, y + 7, x + 11, y + 11)
-            }
-        }
-        graphics.stroke = BasicStroke(1f)
-    }
-
-    fun addHit(x: Int, y: Int, width: Int, height: Int, action: (Int, Int) -> Unit) {
+    fun addHit(x: Float, y: Float, width: Float, height: Float, action: (Float, Float) -> Unit) {
         hits.add(HitRegion(x, y, width, height, action, isDraggable = false))
     }
 
-    fun beginSection(x: Int, y: Int, width: Int, height: Int, title: String) {
-        roundedBox(x, y, width, height, 7, style.card, 240)
-        border(x, y, width, height, 7, style.border)
-        drawText(title, x + 12, y + 16, 9.5f, style.text, semibold = true)
-        roundedBox(x + 1, y + 23, width - 2, 1, 0, style.border)
-        cursorX = x + 12
-        cursorY = y + 30
-        contentWidth = width - 24
+    fun drawNavIcon(index: Int, x: Float, y: Float, rgb: Int) {
+        val color = argb(rgb)
+        when (index) {
+            0 -> {
+                ctx.drawLine(x + 5f, y + 1f, x + 5f, y + 9f, color, 1f)
+                ctx.drawLine(x + 1f, y + 5f, x + 9f, y + 5f, color, 1f)
+                ctx.drawLine(x + 2.5f, y + 2.5f, x + 7.5f, y + 7.5f, color, 0.9f)
+                ctx.drawLine(x + 7.5f, y + 2.5f, x + 2.5f, y + 7.5f, color, 0.9f)
+            }
+            1 -> {
+                ctx.drawBorder(x + 1f, y + 1f, 8f, 8f, color, 1f)
+                ctx.drawRect(x + 4f, y + 4f, 2f, 2f, color)
+            }
+            2 -> {
+                ctx.drawRect(x + 1f, y + 2.5f, 8f, 1f, color)
+                ctx.drawRect(x + 1f, y + 6.5f, 8f, 1f, color)
+                ctx.drawRect(x + 6f, y + 1.5f, 2f, 3f, color)
+                ctx.drawRect(x + 2f, y + 5.5f, 2f, 3f, color)
+            }
+            else -> {
+                ctx.drawBorder(x + 1f, y + 1f, 6f, 6f, color, 1f)
+                ctx.drawLine(x + 6.5f, y + 6.5f, x + 9.5f, y + 9.5f, color, 1f)
+            }
+        }
+    }
+
+    fun beginSection(x: Float, y: Float, width: Float, height: Float, title: String) {
+        ctx.drawRoundedRect(x, y, width, height, 6f, argb(style.card, 238))
+        ctx.drawBorder(x, y, width, height, argb(style.border))
+        ctx.drawText(title, x + 10f, y + 7f, argb(style.text), 0.78f)
+        ctx.drawRect(x + 1f, y + 20f, width - 2f, 1f, argb(style.border))
+        cursorX = x + 10f
+        cursorY = y + 26f
+        contentWidth = width - 20f
     }
 
     fun toggle(id: String, name: String, value: Boolean, onToggle: () -> Unit) {
         if (!matchesSearch(name)) return
-        val hover = animator.track("hover:toggle:$id", if (isHovered(cursorX, cursorY, contentWidth, 20)) 1.0 else 0.0, 18.0)
-        val progress = animator.track("toggle:$id", if (value) 1.0 else 0.0, 18.0)
+        val hover = animator.track("hover:toggle:$id", if (isHovered(cursorX, cursorY, contentWidth, 20f)) 1.0 else 0.0, 22.0)
+        val progress = animator.track("toggle:$id", if (value) 1.0 else 0.0, 20.0)
 
-        drawText(name, cursorX, cursorY + 13, 10f, ColorUtils.mix(style.text, style.heading, hover * 0.5 + progress * 0.3))
+        val textRgb = ColorUtils.mix(style.text, style.heading, hover * 0.5 + progress * 0.3)
+        ctx.drawText(name, cursorX, cursorY + 6f, argb(textRgb), 0.80f)
 
-        val pillX = cursorX + contentWidth - 28
-        val pillY = cursorY + 3
+        val pillX = cursorX + contentWidth - 26f
+        val pillY = cursorY + 3.5f
         val pillBg = ColorUtils.mix(ColorUtils.mix(0x272a34, 0x323644, hover), style.accent, progress)
-        val pillBorder = ColorUtils.mix(style.border, style.accent, progress * 0.65 + hover * 0.25)
-        roundedBox(pillX, pillY, 28, 14, 14, pillBg)
-        border(pillX, pillY, 28, 14, 14, pillBorder)
+        ctx.drawRoundedRect(pillX, pillY, 26f, 13f, 6.5f, argb(pillBg))
+        ctx.drawBorder(pillX, pillY, 26f, 13f, argb(ColorUtils.mix(style.border, style.accent, progress * 0.65 + hover * 0.25)))
 
-        val thumbX = pillX + 2 + (progress * 14.0).roundToInt()
-        roundedBox(thumbX, pillY + 2, 10, 10, 10, 0xf6f7fb)
+        val thumbX = pillX + 2f + (progress * 13.0).toFloat()
+        ctx.drawRoundedRect(thumbX, pillY + 2f, 9f, 9f, 4.5f, argb(0xf6f7fb))
 
-        addHit(cursorX, cursorY, contentWidth, 20) { _, _ -> onToggle() }
-        cursorY += 20
+        addHit(cursorX, cursorY, contentWidth, 20f) { _, _ -> onToggle() }
+        cursorY += 20f
     }
 
-    fun dropdown(id: String, name: String, valueText: String, onOpen: (Int, Int) -> Unit) {
+    fun dropdown(id: String, name: String, valueText: String, onOpen: (Float, Float) -> Unit) {
         if (!matchesSearch("$name $valueText")) return
-        val boxW = 132
+        val boxW = 128f
         val boxX = cursorX + contentWidth - boxW
-        val boxY = cursorY + 1
-        val hover = animator.track("hover:drop:$id", if (isHovered(boxX, boxY, boxW, 18)) 1.0 else 0.0, 18.0)
+        val boxY = cursorY + 2f
+        val hover = animator.track("hover:drop:$id", if (isHovered(boxX, boxY, boxW, 17f)) 1.0 else 0.0, 22.0)
 
-        drawText(name, cursorX, cursorY + 13, 10f, style.text)
-        roundedBox(boxX, boxY, boxW, 18, 5, ColorUtils.mix(style.control, style.card, hover * 0.45))
-        border(boxX, boxY, boxW, 18, 5, ColorUtils.mix(style.border, style.borderBright, hover))
-        drawText(valueText, boxX + 8, boxY + 12, 9.5f, style.heading)
+        ctx.drawText(name, cursorX, cursorY + 6.5f, argb(style.text), 0.80f)
+        ctx.drawRoundedRect(boxX, boxY, boxW, 17f, 3f, argb(ColorUtils.mix(style.control, style.card, hover * 0.45)))
+        ctx.drawBorder(boxX, boxY, boxW, 17f, argb(ColorUtils.mix(style.border, style.borderBright, hover)))
+        ctx.drawText(valueText, boxX + 6f, boxY + 5f, argb(style.heading), 0.76f)
 
-        graphics.color = Color(style.muted)
-        graphics.stroke = BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        val cx = boxX + boxW - 12
-        val cy = boxY + 8
-        graphics.drawLine(cx, cy, cx + 3, cy + 3)
-        graphics.drawLine(cx + 3, cy + 3, cx + 6, cy)
-        graphics.stroke = BasicStroke(1f)
+        val cx = boxX + boxW - 11f
+        val cy = boxY + 7f
+        ctx.drawLine(cx, cy, cx + 2.5f, cy + 2.5f, argb(style.muted), 1f)
+        ctx.drawLine(cx + 2.5f, cy + 2.5f, cx + 5f, cy, argb(style.muted), 1f)
 
-        addHit(boxX, boxY, boxW, 18) { _, _ -> onOpen(boxX, cursorY + 21) }
-        cursorY += 21
+        addHit(boxX, boxY, boxW, 17f) { _, _ -> onOpen(boxX, cursorY + 20f) }
+        cursorY += 21f
     }
 
     fun slider(id: String, name: String, label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
         if (!matchesSearch("$name $label")) return
-        val pillW = 44
+        val pillW = 42f
         val pillX = cursorX + contentWidth - pillW
-        val pillY = cursorY + 2
-        val trackW = 114
-        val trackX = pillX - trackW - 10
-        val trackY = cursorY + 10
+        val pillY = cursorY + 2f
+        val trackW = 108f
+        val trackX = pillX - trackW - 8f
+        val trackY = cursorY + 9.5f
 
-        val hover = animator.track("hover:slider:$id", if (isHovered(trackX - 4, cursorY, trackW + 8, 20)) 1.0 else 0.0, 18.0)
+        val hover = animator.track("hover:slider:$id", if (isHovered(trackX - 4f, cursorY, trackW + 8f, 20f)) 1.0 else 0.0, 22.0)
         val targetFrac = ((value - min).toDouble() / (max - min)).coerceIn(0.0, 1.0)
-        val visualFrac = animator.track("slider:$id", targetFrac, 20.0)
+        val visualFrac = animator.track("slider:$id", targetFrac, 24.0).toFloat()
 
-        drawText(name, cursorX, cursorY + 13, 10f, style.text)
+        ctx.drawText(name, cursorX, cursorY + 6.5f, argb(style.text), 0.80f)
+        ctx.drawRect(trackX, trackY, trackW, 2f, argb(0x343846))
+        val fillW = trackW * visualFrac
+        ctx.drawRect(trackX, trackY, fillW, 2f, argb(ColorUtils.mix(style.heading, style.accent, 0.75)))
 
-        roundedBox(trackX, trackY, trackW, 2, 2, 0x343846)
-        val fillW = (trackW * visualFrac).roundToInt()
-        roundedBox(trackX, trackY, fillW, 2, 2, ColorUtils.mix(style.heading, style.accent, 0.75))
+        val knobSize = 6.5f + hover.toFloat() * 1.5f
+        ctx.drawRoundedRect(trackX + fillW - knobSize * 0.5f, trackY + 1f - knobSize * 0.5f, knobSize, knobSize, knobSize * 0.5f, argb(0xf6f7fb))
 
-        val thumbCenterX = trackX + fillW
-        val thumbSize = (7.0 + hover * 1.5).roundToInt()
-        val thumbHalf = thumbSize / 2
-        roundedBox(thumbCenterX - thumbHalf, trackY + 1 - thumbHalf, thumbSize, thumbSize, thumbSize, 0xf6f7fb)
-
-        roundedBox(pillX, pillY, pillW, 17, 5, style.control)
-        border(pillX, pillY, pillW, 17, 5, ColorUtils.mix(style.border, style.borderBright, hover))
-        val labelWidth = stringWidth(label, 9f, mono = true)
-        drawText(label, pillX + (pillW - labelWidth) / 2, pillY + 12, 9f, style.text, mono = true)
+        ctx.drawRoundedRect(pillX, pillY, pillW, 16f, 3f, argb(style.control))
+        ctx.drawBorder(pillX, pillY, pillW, 16f, argb(ColorUtils.mix(style.border, style.borderBright, hover)))
+        val labelW = Render2D.textWidth(label, 0.74f)
+        ctx.drawText(label, pillX + (pillW - labelW) * 0.5f, pillY + 5f, argb(style.text), 0.74f)
 
         hits.add(
-            HitRegion(trackX - 4, cursorY, trackW + 8, 20, { localX, _ ->
-                val clamped = (localX - 4).coerceIn(0, trackW)
-                onChange(min + (clamped * (max - min) / trackW.toFloat()).roundToInt())
+            HitRegion(trackX - 4f, cursorY, trackW + 8f, 20f, { localX, _ ->
+                val clamped = (localX - 4f).coerceIn(0f, trackW)
+                onChange(min + (clamped * (max - min) / trackW).roundToInt())
             }, isDraggable = true)
         )
-        cursorY += 21
+        cursorY += 21f
     }
 
-    fun colorRow(id: String, name: String, color: Int, onOpen: (Int, Int) -> Unit) {
+    fun colorRow(id: String, name: String, color: Int, onOpen: (Float, Float) -> Unit) {
         if (!matchesSearch(name)) return
-        val boxW = 88
+        val boxW = 80f
         val boxX = cursorX + contentWidth - boxW
-        val boxY = cursorY + 2
-        val hover = animator.track("hover:color:$id", if (isHovered(boxX, boxY, boxW, 18)) 1.0 else 0.0, 18.0)
+        val boxY = cursorY + 2f
+        val hover = animator.track("hover:color:$id", if (isHovered(boxX, boxY, boxW, 17f)) 1.0 else 0.0, 22.0)
 
-        drawText(name, cursorX, cursorY + 13, 10f, style.text)
-        roundedBox(boxX, boxY, boxW, 18, 5, style.control)
-        border(boxX, boxY, boxW, 18, 5, ColorUtils.mix(style.border, style.borderBright, hover))
-        roundedBox(boxX + 4, boxY + 4, 10, 10, 3, color)
-        border(boxX + 4, boxY + 4, 10, 10, 3, 0x000000, 90)
-        drawText(ColorUtils.toHex(color), boxX + 19, boxY + 12, 9f, style.heading, mono = true)
+        ctx.drawText(name, cursorX, cursorY + 6.5f, argb(style.text), 0.80f)
+        ctx.drawRoundedRect(boxX, boxY, boxW, 17f, 3f, argb(style.control))
+        ctx.drawBorder(boxX, boxY, boxW, 17f, argb(ColorUtils.mix(style.border, style.borderBright, hover)))
+        ctx.drawRoundedRect(boxX + 4f, boxY + 3.5f, 10f, 10f, 2f, argb(color))
+        ctx.drawBorder(boxX + 4f, boxY + 3.5f, 10f, 10f, argb(0x000000, 100))
+        ctx.drawText(ColorUtils.toHex(color), boxX + 18f, boxY + 5f, argb(style.heading), 0.74f)
 
-        addHit(boxX, boxY, boxW, 18) { _, _ -> onOpen(boxX, cursorY + 22) }
-        cursorY += 22
+        addHit(boxX, boxY, boxW, 17f) { _, _ -> onOpen(boxX, cursorY + 20f) }
+        cursorY += 22f
     }
 
-    fun colorPill(id: String, label: String, color: Int, x: Int, y: Int, width: Int, onOpen: (Int, Int) -> Unit) {
-        val hover = animator.track("hover:pill:$id", if (isHovered(x, y, width, 24)) 1.0 else 0.0, 18.0)
-        roundedBox(x, y, width, 24, 5, ColorUtils.mix(style.control, style.card, hover * 0.5))
-        border(x, y, width, 24, 5, ColorUtils.mix(style.border, style.borderBright, hover))
-        drawText(label, x + 8, y + 15, 9.5f, style.text)
-        roundedBox(x + width - 64, y + 6, 12, 12, 3, color)
-        border(x + width - 64, y + 6, 12, 12, 3, 0x000000, 90)
-        drawText(ColorUtils.toHex(color), x + width - 48, y + 15, 9f, style.heading, mono = true)
-        addHit(x, y, width, 24) { _, _ -> onOpen(x, y + 26) }
+    fun colorPill(id: String, label: String, color: Int, x: Float, y: Float, width: Float, onOpen: (Float, Float) -> Unit) {
+        val hover = animator.track("hover:pill:$id", if (isHovered(x, y, width, 20f)) 1.0 else 0.0, 22.0)
+        ctx.drawRoundedRect(x, y, width, 20f, 3f, argb(ColorUtils.mix(style.control, style.card, hover * 0.5)))
+        ctx.drawBorder(x, y, width, 20f, argb(ColorUtils.mix(style.border, style.borderBright, hover)))
+        ctx.drawText(label, x + 6f, y + 6.5f, argb(style.text), 0.74f)
+        ctx.drawRoundedRect(x + width - 58f, y + 5f, 10f, 10f, 2f, argb(color))
+        ctx.drawBorder(x + width - 58f, y + 5f, 10f, 10f, argb(0x000000, 100))
+        ctx.drawText(ColorUtils.toHex(color), x + width - 44f, y + 6.5f, argb(style.heading), 0.70f)
+        addHit(x, y, width, 20f) { _, _ -> onOpen(x, y + 22f) }
     }
 
     fun formatRatio(percent: Int): String = String.format(Locale.ROOT, "%.2fx", percent / 100.0)

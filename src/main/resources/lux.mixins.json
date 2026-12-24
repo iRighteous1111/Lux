@@ -5,7 +5,8 @@
   "client": [
     "MixinMinecraft",
     "MixinLivingEntity",
-    "MixinFirstPersonHandsAndItemsRenderer",
+    "MixinItemStackRenderState",
+    "MixinSubmitNodeCollection",
     "MixinGameRenderer",
     "MixinLevelRenderer",
     "MixinRenderPipelines",

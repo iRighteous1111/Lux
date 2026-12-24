@@ -5,54 +5,53 @@ import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
 import dev.lux.ui.clickgui.GuiCanvas
 import dev.lux.ui.clickgui.GuiStyle
 import dev.lux.utils.ColorUtils
+import dev.lux.utils.render.Render2D.drawBorder
+import dev.lux.utils.render.Render2D.drawRoundedRect
+import dev.lux.utils.render.Render2D.drawText
 import kotlin.math.roundToInt
 
 object JumpShapePopup {
     fun render(
         canvas: GuiCanvas,
         config: LuxConfig,
-        anchorX: Int,
-        anchorY: Int,
+        anchorX: Float,
+        anchorY: Float,
         popupProgress: Double,
         onSelect: (Int) -> Unit
     ) {
         canvas.hits.clear()
+        val ctx = canvas.ctx
         val style = canvas.style
         val rows = (JumpShape.entries.size + 1) / 2
-        val width = 264
-        val height = rows * 21 + 8
-        val popupX = anchorX.coerceIn(156, GuiStyle.PANEL_WIDTH - width - 10)
-        val slideY = ((1.0 - popupProgress) * 6.0).roundToInt()
-        val popupY = anchorY.coerceAtMost(GuiStyle.PANEL_HEIGHT - height - 10) + slideY
+        val width = 248f
+        val height = rows * 19f + 8f
+        val popupX = anchorX.coerceIn(GuiStyle.SIDEBAR_WIDTH + 10f, GuiStyle.PANEL_WIDTH - width - 8f)
+        val slideY = ((1.0 - popupProgress) * 5.0).toFloat()
+        val popupY = anchorY.coerceAtMost(GuiStyle.PANEL_HEIGHT - height - 8f) + slideY
         val alpha = (popupProgress * 255.0).roundToInt().coerceIn(0, 255)
 
-        canvas.roundedBox(popupX + 2, popupY + 4, width, height, 7, 0x000000, (alpha * 0.45).roundToInt())
-        canvas.roundedBox(popupX, popupY, width, height, 7, style.card, (alpha * 0.98).roundToInt())
-        canvas.border(popupX, popupY, width, height, 7, style.borderBright, alpha)
+        ctx.drawRoundedRect(popupX + 2f, popupY + 3f, width, height, 6f, canvas.argb(0x000000, (alpha * 0.45).roundToInt()))
+        ctx.drawRoundedRect(popupX, popupY, width, height, 6f, canvas.argb(style.card, (alpha * 0.98).roundToInt()))
+        ctx.drawBorder(popupX, popupY, width, height, canvas.argb(style.borderBright, alpha))
 
         for (shape in JumpShape.entries) {
             val i = shape.ordinal
-            val col = i % 2
-            val row = i / 2
-            val itemX = popupX + 4 + col * 130
-            val itemY = popupY + 4 + row * 21
+            val itemX = popupX + 4f + (i % 2) * 122f
+            val itemY = popupY + 4f + (i / 2) * 19f
             val selected = config.jumpShape == i
             val hover = canvas.animator.track(
                 "hover:shape:$i",
-                if (canvas.isHovered(itemX, itemY, 126, 20)) 1.0 else 0.0,
-                20.0
+                if (canvas.isHovered(itemX, itemY, 118f, 18f)) 1.0 else 0.0,
+                22.0
             )
             if (selected || hover > 0.02) {
                 val bg = if (selected) style.accent else style.border
                 val bgAlpha = if (selected) (alpha * 0.22).roundToInt() else (alpha * 0.35 * hover).roundToInt()
-                canvas.roundedBox(itemX, itemY, 126, 20, 5, bg, bgAlpha)
+                ctx.drawRoundedRect(itemX, itemY, 118f, 18f, 3f, canvas.argb(bg, bgAlpha))
             }
-            val textColor = when {
-                selected -> style.accent
-                else -> ColorUtils.mix(style.text, style.heading, hover)
-            }
-            canvas.drawText(shape.displayName, itemX + 8, itemY + 13, 9.5f, textColor, semibold = selected, alpha = alpha)
-            canvas.addHit(itemX, itemY, 126, 20) { _, _ -> onSelect(i) }
+            val textRgb = if (selected) style.accent else ColorUtils.mix(style.text, style.heading, hover)
+            ctx.drawText(shape.displayName, itemX + 6f, itemY + 5.5f, canvas.argb(textRgb, alpha), 0.74f)
+            canvas.addHit(itemX, itemY, 118f, 18f) { _, _ -> onSelect(i) }
         }
     }
 }

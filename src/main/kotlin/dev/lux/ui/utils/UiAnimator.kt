@@ -1,4 +1,4 @@
-package dev.lux.ui.clickgui
+package dev.lux.ui.utils
 
 import kotlin.math.abs
 import kotlin.math.exp
