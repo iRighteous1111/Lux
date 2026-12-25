@@ -5,6 +5,7 @@ import dev.lux.config.ThemePalette
 import dev.lux.event.Event
 import dev.lux.event.EventBus
 import dev.lux.event.priority.EventPriority
+import dev.lux.features.impl.cosmetics.chams.ChamsCustomRegistry
 import dev.lux.features.impl.cosmetics.chams.ChamsShader
 import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
 import dev.lux.ui.utils.UiAnimator
@@ -34,12 +35,14 @@ fun main() {
     checkTrue(
         config.chams && config.jumpCircle && config.chamsOpacity == 100
             && config.chamsTextureBlend == 0 && config.chamsSpeed == 100 && config.chamsMotion == 100
+            && config.chamsCustomSource.isEmpty() && config.schema == 6
     )
 
     config.guiTheme = 5
     config.panelX = 24
     config.panelY = 78
     config.chamsShader = ChamsShader.entries.lastIndex
+    config.chamsCustomSource = "glsl:wave.glsl"
     config.chamsOpacity = 85
     config.chamsTextureBlend = 20
     config.chamsEffectStrength = 90
@@ -66,13 +69,30 @@ fun main() {
     config = ConfigManager.loadFrom(file)
     checkTrue(expected == ConfigManager.gson.toJson(config))
 
+    config.chamsCustomSource = "media:bg.gif"
+    ConfigManager.saveTo(config, file)
+    checkTrue(ConfigManager.loadFrom(file).chamsCustomSource == "media:bg.gif")
+    config.chamsCustomSource = "glsl:wave.glsl"
+    ConfigManager.saveTo(config, file)
+
     val v4Json = ConfigManager.gson.toJsonTree(config).asJsonObject
     v4Json.addProperty("schema", 4)
     v4Json.remove("chamsSpeed")
     v4Json.remove("chamsMotion")
+    v4Json.remove("chamsCustomSource")
     Files.writeString(file, v4Json.toString())
     val migratedV4 = ConfigManager.loadFrom(file)
-    checkTrue(migratedV4.schema == 5 && migratedV4.chamsSpeed == 100 && migratedV4.chamsMotion == 100)
+    checkTrue(
+        migratedV4.schema == 6 && migratedV4.chamsSpeed == 100
+            && migratedV4.chamsMotion == 100 && migratedV4.chamsCustomSource.isEmpty()
+    )
+
+    val v5Json = ConfigManager.gson.toJsonTree(config).asJsonObject
+    v5Json.addProperty("schema", 5)
+    v5Json.remove("chamsCustomSource")
+    Files.writeString(file, v5Json.toString())
+    val migratedV5 = ConfigManager.loadFrom(file)
+    checkTrue(migratedV5.schema == 6 && migratedV5.chamsCustomSource.isEmpty())
 
     var invalidCount = 0
     val invalidInputs = listOf(
@@ -81,9 +101,12 @@ fun main() {
         "[]",
         "{}",
         "x".repeat(65537),
-        expected.replace("\"schema\": 5", "\"schema\": 9"),
+        expected.replace("\"schema\": 6", "\"schema\": 9"),
         expected.replace("\"guiTheme\": 5", "\"guiTheme\": 99"),
         expected.replace("\"chamsShader\": ${ChamsShader.entries.lastIndex}", "\"chamsShader\": 99"),
+        expected.replace("\"chamsCustomSource\": \"glsl:wave.glsl\"", "\"chamsCustomSource\": \"glsl:../secret.glsl\""),
+        expected.replace("\"chamsCustomSource\": \"glsl:wave.glsl\"", "\"chamsCustomSource\": \"media:a/b.png\""),
+        expected.replace("\"chamsCustomSource\": \"glsl:wave.glsl\"", "\"chamsCustomSource\": \"other:foo\""),
         expected.replace("\"chamsOpacity\": 85", "\"chamsOpacity\": 150"),
         expected.replace("\"chamsSpeed\": 165", "\"chamsSpeed\": 500"),
         expected.replace("\"chamsMotion\": 140", "\"chamsMotion\": 500"),
@@ -107,11 +130,12 @@ fun main() {
     }
 
     verifyShapesAndShaders()
+    verifyCustomGlslWrapping()
     verifyUiAnimator()
     verifyUtils()
     verifyEventBus()
 
-    println("PASS: LuxConfig round trips, $invalidCount invalid inputs and backups, 12 shaders, 12+Random jump shapes, UiAnimator and EventBus")
+    println("PASS: LuxConfig v6 round trips, $invalidCount invalid inputs and backups, 12 shaders, custom GLSL wrapping, 24+Random jump shapes, UiAnimator and EventBus")
 }
 
 private fun verifyUiAnimator() {
@@ -142,24 +166,47 @@ private fun verifyUiAnimator() {
 
 private fun verifyShapesAndShaders() {
     checkTrue(ChamsShader.entries.size == 12)
-    checkTrue(JumpShape.entries.size == 13)
-    checkTrue(JumpShape.concreteShapes.size == 12)
+    checkTrue(JumpShape.entries.size == 25)
+    checkTrue(JumpShape.concreteShapes.size == 24)
 
-    for (i in 0 until 12) {
+    for (i in 0 until 24) {
         checkTrue(JumpShape.resolve(i, JumpShape.CIRCLE).ordinal == i)
     }
+    checkTrue(JumpShape.PENTAGRAM.ordinal == 9)
+    checkTrue(JumpShape.HEXAGRAM.ordinal == 10)
+    checkTrue(JumpShape.HEPTAGRAM.ordinal == 11)
+    checkTrue(JumpShape.HEPTAGRAM_WIDE.ordinal == 12)
+    checkTrue(JumpShape.OCTAGRAM.ordinal == 13)
+    checkTrue(JumpShape.NONAGRAM.ordinal == 14)
+    checkTrue(JumpShape.DODECAGRAM.ordinal == 15)
+    checkTrue(JumpShape.MAGIC_CIRCLE.ordinal == 22)
+    checkTrue(JumpShape.SACRED_SEAL.ordinal == 23)
 
     val randomIndex = JumpShape.RANDOM.ordinal
     var last: JumpShape? = null
     val seen = mutableSetOf<JumpShape>()
-    for (i in 0 until 60) {
+    for (i in 0 until 80) {
         val next = JumpShape.resolve(randomIndex, last)
         checkTrue(next != JumpShape.RANDOM)
         if (last != null) checkTrue(next != last, "Random jump shape repeated consecutively: $next")
         seen.add(next)
         last = next
     }
-    checkTrue(seen.size >= 6)
+    checkTrue(seen.size >= 10)
+}
+
+private fun verifyCustomGlslWrapping() {
+    val patternWrapped = ChamsCustomRegistry.wrapGlslSource("float pattern(vec2 uv, float t) { return sin(uv.x + t); }")
+    checkTrue(patternWrapped.contains("#version 330") && patternWrapped.contains("pattern(uv, Controls.z)"))
+
+    val colorWrapped = ChamsCustomRegistry.wrapGlslSource("vec3 customColor(vec2 uv, float t) { return vec3(uv, 0.5); }")
+    checkTrue(colorWrapped.contains("#version 330") && colorWrapped.contains("customColor(uv, Controls.z)"))
+
+    val toyWrapped = ChamsCustomRegistry.wrapGlslSource("void mainImage(out vec4 fragColor, in vec2 fragCoord) { fragColor = vec4(1.0); }")
+    checkTrue(toyWrapped.contains("#define iTime") && toyWrapped.contains("#define iResolution") && toyWrapped.contains("mainImage("))
+
+    val rawFull = "#version 330\nvoid main() {}"
+    checkTrue(ChamsCustomRegistry.wrapGlslSource(rawFull) == rawFull)
 }
 
 private fun verifyUtils() {

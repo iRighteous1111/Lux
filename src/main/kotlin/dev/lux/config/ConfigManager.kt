@@ -63,6 +63,10 @@ object ConfigManager {
                         if (!obj.has("chamsMotion")) obj.addProperty("chamsMotion", 100)
                         obj.addProperty("schema", 5)
                     }
+                    if (obj.has("schema") && "5" == obj.get("schema").toString()) {
+                        if (!obj.has("chamsCustomSource")) obj.addProperty("chamsCustomSource", "")
+                        obj.addProperty("schema", 6)
+                    }
                 }
                 val loaded = gson.fromJson(tree, LuxConfig::class.java)
                 if (loaded != null && loaded.isValid() && tree == gson.toJsonTree(loaded)) {

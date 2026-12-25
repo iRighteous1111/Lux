@@ -59,6 +59,22 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
         .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .build()
 
+    @JvmField
+    val MEDIA_PIPELINE: RenderPipeline = RenderPipeline.builder()
+        .withLocation(Identifier.fromNamespaceAndPath(Lux.MOD_ID, "pipeline/held_media"))
+        .withVertexShader("core/screenquad")
+        .withFragmentShader(Identifier.fromNamespaceAndPath(Lux.MOD_ID, "core/held_media"))
+        .withBindGroupLayout(
+            BindGroupLayout.builder()
+                .withUniform("ItemSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("MediaSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("Chams", UniformType.UNIFORM_BUFFER)
+                .build()
+        )
+        .withColorTargetState(ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), GpuFormat.RGBA8_UNORM, 7))
+        .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+        .build()
+
     private class CaptureBatch(
         val modelView: Matrix4f,
         val projection: GpuBufferSlice?,
@@ -201,8 +217,22 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
 
             if (!drewAny) return
 
+            val customSource = ConfigManager.config.chamsCustomSource
+            val media = if (customSource.startsWith("media:")) ChamsCustomRegistry.resolveMedia(customSource) else null
+            val mediaView = media?.textureViewAt(shaderSeconds)
+            val activeMedia = if (media != null && mediaView != null && RenderSystem.getCompiledPipelineNullable(MEDIA_PIPELINE) != null) {
+                media to mediaView
+            } else {
+                null
+            }
+            val customPipeline = if (activeMedia == null && customSource.startsWith("glsl:")) {
+                ChamsCustomRegistry.resolveShader(customSource, gpu)
+            } else {
+                null
+            }
+
             if (!uniformsUpdatedThisPass) {
-                updateUniforms(camera)
+                updateUniforms(camera, activeMedia?.first?.aspect ?: 0f)
                 uniformsUpdatedThisPass = true
             }
 
@@ -210,12 +240,37 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
             val encoder = gpu.createCommandEncoder()
             encoder.writeToBuffer(buffer.slice(), values)
             encoder.createRenderPass({ "Held item composite" }, targetColor, Optional.empty()).use { pass ->
-                pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE))
-                pass.setUniform(
-                    "ItemSampler",
-                    maskColor,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
-                )
+                when {
+                    activeMedia != null -> {
+                        pass.setPipeline(RenderSystem.getCompiledPipeline(MEDIA_PIPELINE))
+                        pass.setUniform(
+                            "ItemSampler",
+                            maskColor,
+                            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                        )
+                        pass.setUniform(
+                            "MediaSampler",
+                            activeMedia.second,
+                            RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR)
+                        )
+                    }
+                    customPipeline != null -> {
+                        pass.setPipeline(customPipeline)
+                        pass.setUniform(
+                            "ItemSampler",
+                            maskColor,
+                            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                        )
+                    }
+                    else -> {
+                        pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE))
+                        pass.setUniform(
+                            "ItemSampler",
+                            maskColor,
+                            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                        )
+                    }
+                }
                 pass.setUniform("Chams", buffer)
                 pass.draw(3, 1, 0, 0)
             }
@@ -273,7 +328,7 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
         batches.clear()
     }
 
-    private fun updateUniforms(camera: CameraRenderState) {
+    private fun updateUniforms(camera: CameraRenderState, mediaAspect: Float = 0f) {
         val currentConfig = ConfigManager.config
         val now = System.nanoTime()
         val dt = if (lastFrame != 0L) min(0.1, (now - lastFrame) * 1e-9) else 0.0
@@ -339,7 +394,7 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
         values.putFloat(currentConfig.chamsOpacity / 100f)
             .putFloat(currentConfig.chamsShader.toFloat())
             .putFloat(shaderSeconds.toFloat())
-            .putFloat(0f)
+            .putFloat(mediaAspect)
         values.putFloat(smoothX.toFloat())
             .putFloat(smoothY.toFloat())
             .putFloat(0f)
@@ -351,6 +406,7 @@ object HeldChams : Feature("Renders screen-space green-screen shader chams with 
     fun close() {
         clearPendingBatches()
         storagePool.clear()
+        ChamsCustomRegistry.closeGpuResources()
         mask?.destroyBuffers()
         parameters?.close()
         mask = null

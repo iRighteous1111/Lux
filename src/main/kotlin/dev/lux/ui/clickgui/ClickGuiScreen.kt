@@ -3,6 +3,7 @@ package dev.lux.ui.clickgui
 import com.mojang.blaze3d.platform.InputConstants
 import dev.lux.Lux
 import dev.lux.config.ConfigManager
+import dev.lux.features.impl.cosmetics.chams.ChamsCustomRegistry
 import dev.lux.ui.clickgui.GuiStyle.Companion.HEADER_HEIGHT
 import dev.lux.ui.clickgui.GuiStyle.Companion.PANEL_HEIGHT
 import dev.lux.ui.clickgui.GuiStyle.Companion.PANEL_WIDTH
@@ -45,6 +46,7 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
     private var popupAnchorY = 0f
     private var activeColorSlot = 0
     private var activeDrag: HitRegion? = null
+    private var shaderPopupScroll = 0
     private var query = ""
 
     init {
@@ -147,6 +149,8 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
                 contentY = contentY,
                 contentW = contentW,
                 onOpenShaderMenu = { ax, ay ->
+                    ChamsCustomRegistry.scan()
+                    shaderPopupScroll = 0
                     popupAnchorX = ax
                     popupAnchorY = ay
                     activePopup = PopupKind.SHADER
@@ -174,10 +178,28 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
         if (activePopup != PopupKind.NONE) {
             val popupProgress = animator.track("popupOpen", 1.0, 22.0)
             when (activePopup) {
-                PopupKind.SHADER -> ShaderPopup.render(canvas, config, popupAnchorX, popupAnchorY, popupProgress) { selected ->
-                    config.chamsShader = selected
-                    activePopup = PopupKind.NONE
-                }
+                PopupKind.SHADER -> ShaderPopup.render(
+                    canvas = canvas,
+                    config = config,
+                    anchorX = popupAnchorX,
+                    anchorY = popupAnchorY,
+                    popupProgress = popupProgress,
+                    scrollOffset = shaderPopupScroll,
+                    onSelectBuiltIn = { selected ->
+                        config.chamsShader = selected
+                        config.chamsCustomSource = ""
+                        activePopup = PopupKind.NONE
+                    },
+                    onSelectCustom = { sourceId ->
+                        config.chamsCustomSource = sourceId
+                        activePopup = PopupKind.NONE
+                    },
+                    onOpenFolder = { ChamsCustomRegistry.openFolder() },
+                    onReload = {
+                        ChamsCustomRegistry.reload()
+                        shaderPopupScroll = 0
+                    }
+                )
                 PopupKind.JUMP_SHAPE -> JumpShapePopup.render(canvas, config, popupAnchorX, popupAnchorY, popupProgress) { selected ->
                     config.jumpShape = selected
                     activePopup = PopupKind.NONE
@@ -259,6 +281,17 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
             return true
         }
         return false
+    }
+
+    override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
+        if (activePopup == PopupKind.SHADER) {
+            val delta = if (scrollY > 0.0) -1 else if (scrollY < 0.0) 1 else 0
+            if (delta != 0) {
+                shaderPopupScroll = (shaderPopupScroll + delta).coerceIn(0, ShaderPopup.maxScroll())
+                return true
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
     }
 
     override fun charTyped(e: CharacterEvent): Boolean {

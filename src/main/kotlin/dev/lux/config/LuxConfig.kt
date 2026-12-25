@@ -5,7 +5,7 @@ import dev.lux.features.impl.cosmetics.chams.ChamsShader
 import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
 
 class LuxConfig {
-    @JvmField var schema = 5
+    @JvmField var schema = 6
     @JvmField var menuKey = InputConstants.KEY_RSHIFT
     @JvmField var guiTheme = 0
     @JvmField var panelX = 50
@@ -13,6 +13,7 @@ class LuxConfig {
 
     @JvmField var chams = true
     @JvmField var chamsShader = 0
+    @JvmField var chamsCustomSource = ""
     @JvmField var chamsOpacity = 100
     @JvmField var chamsTextureBlend = 0
     @JvmField var chamsEffectStrength = 100
@@ -35,11 +36,12 @@ class LuxConfig {
     fun effectiveJumpColor(): Int = if (jumpMatchChams) chamsPrimaryColor else jumpColor
 
     fun isValid(): Boolean =
-        schema == 5
+        schema == 6
             && guiTheme in 0 until ThemePalette.entries.size
             && panelX in 0..100
             && panelY in 0..100
             && chamsShader in 0 until ChamsShader.entries.size
+            && isValidCustomSource(chamsCustomSource)
             && chamsOpacity in 0..100
             && chamsTextureBlend in 0..100
             && chamsEffectStrength in 0..100
@@ -53,4 +55,11 @@ class LuxConfig {
             && jumpDurationTicks in 8..40
             && jumpGlow in 0..100
             && jumpColor in 0..0xffffff
+
+    private fun isValidCustomSource(value: String): Boolean =
+        value.length <= 256
+            && !value.contains("..")
+            && !value.contains('/')
+            && !value.contains('\\')
+            && (value.isEmpty() || value.startsWith("glsl:") || value.startsWith("media:"))
 }

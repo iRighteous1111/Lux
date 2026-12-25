@@ -20,6 +20,7 @@ public abstract class MixinRenderPipelines {
     @Inject(method = "<clinit>", at = @At("TAIL"))
     private static void lux$register(CallbackInfo ci) {
         register(HeldChams.PIPELINE);
+        register(HeldChams.MEDIA_PIPELINE);
         register(JumpCircleRenderer.PIPELINE);
     }
 }

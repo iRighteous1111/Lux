@@ -1,7 +1,7 @@
 package dev.lux.ui.clickgui.pages
 
 import dev.lux.config.LuxConfig
-import dev.lux.features.impl.cosmetics.chams.ChamsShader
+import dev.lux.features.impl.cosmetics.chams.ChamsCustomRegistry
 import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
 import dev.lux.ui.clickgui.GuiCanvas
 
@@ -18,7 +18,8 @@ object CosmeticsPage {
         canvas.beginSection(contentX, contentY, contentW, 218f, "Held Item Chams")
         canvas.toggle("chams_enabled", "Enabled", config.chams) { config.chams = !config.chams }
 
-        val shaderName = ChamsShader.entries[config.chamsShader].displayName
+        val rawName = ChamsCustomRegistry.displayNameFor(config)
+        val shaderName = if (rawName.length > 17) rawName.take(16) + "…" else rawName
         canvas.dropdown("chams_shader", "Held Item Shader", shaderName) { ax, ay ->
             onOpenShaderMenu(ax, ay)
         }
