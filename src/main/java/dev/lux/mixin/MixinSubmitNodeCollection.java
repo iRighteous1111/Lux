@@ -26,7 +26,7 @@ public abstract class MixinSubmitNodeCollection {
         ItemStackRenderState.FoilType foilType,
         CallbackInfo ci
     ) {
-        if (HeldChams.redirectDirectItem(poseStack, displayContext, light, overlay, outlineColor, tintLayers, itemQuads, foilType)) {
+        if (HeldChams.redirectDirectItem((SubmitNodeCollection) (Object) this, poseStack, displayContext, light, overlay, outlineColor, tintLayers, itemQuads, foilType)) {
             ci.cancel();
         }
     }

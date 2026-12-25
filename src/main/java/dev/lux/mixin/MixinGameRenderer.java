@@ -30,7 +30,7 @@ public abstract class MixinGameRenderer {
 
     @Inject(method = "renderItemInHand", at = @At("RETURN"))
     private void lux$endHandPass(CameraRenderState camera, PlayerRenderState player, GpuTextureView depth, CallbackInfo ci) {
-        HeldChams.endHandPass();
+        HeldChams.endHandPass((GameRenderer) (Object) this, camera, depth);
     }
 
     @Inject(method = "close", at = @At("HEAD"))
