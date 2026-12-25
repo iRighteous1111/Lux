@@ -186,21 +186,43 @@ float pattern(vec2 uv, float t, int mode) {
     return 0.10 + 0.82 * pow(vein, 3.0);
 }
 
-void main() {
-    vec4 source = texture(ItemSampler, texCoord);
-    if (source.a < 0.004) discard;
+float sampleMaskAlpha(vec2 uv, vec2 px) {
+    float a = texture(ItemSampler, uv).a;
+    if (a >= 0.004) return a;
+    float l = texture(ItemSampler, uv + vec2(-px.x, 0.0)).a;
+    float r = texture(ItemSampler, uv + vec2(px.x, 0.0)).a;
+    float u = texture(ItemSampler, uv + vec2(0.0, px.y)).a;
+    float d = texture(ItemSampler, uv + vec2(0.0, -px.y)).a;
+    return max(a, max(min(l, r), min(u, d)));
+}
 
+void main() {
     vec2 size = vec2(textureSize(ItemSampler, 0));
+    vec2 px = 1.0 / size;
+    vec4 source = texture(ItemSampler, texCoord);
+    if (source.a < 0.004) {
+        // Close 1px T-junction rasterization pinholes inside extruded item meshes.
+        vec4 l = texture(ItemSampler, texCoord + vec2(-px.x, 0.0));
+        vec4 r = texture(ItemSampler, texCoord + vec2(px.x, 0.0));
+        vec4 u = texture(ItemSampler, texCoord + vec2(0.0, px.y));
+        vec4 d = texture(ItemSampler, texCoord + vec2(0.0, -px.y));
+        float bridge = max(min(l.a, r.a), min(u.a, d.a));
+        if (bridge < 0.5) discard;
+        float weightSum = max(l.a + r.a + u.a + d.a, 0.001);
+        source = vec4((l.rgb * l.a + r.rgb * r.a + u.rgb * u.a + d.rgb * d.a) / weightSum, bridge);
+    }
+
     vec2 uv = (texCoord - 0.5) * vec2(size.x / size.y, 1.0) + Motion.xy;
     float power = pattern(uv, Controls.z, int(Controls.y + 0.5));
 
     float edge = 0.0;
     if (OutlineColor.a > 0.5) {
-        vec2 d = vec2(max(1.0, round(size.y / 520.0))) / size;
+        vec2 d = vec2(max(1.0, round(size.y / 520.0))) * px;
         float coverage = 1.0;
         for (int i = -1; i <= 1; i++) {
             for (int j = -1; j <= 1; j++) {
-                coverage = min(coverage, texture(ItemSampler, texCoord + vec2(i, j) * d).a);
+                if (i == 0 && j == 0) continue;
+                coverage = min(coverage, sampleMaskAlpha(texCoord + vec2(i, j) * d, px));
             }
         }
         edge = 1.0 - smoothstep(0.01, 0.65, coverage);
