@@ -1,7 +1,12 @@
 package dev.lux.utils.render
 
+import dev.lux.Lux
 import dev.lux.Lux.mc
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.FontDescription
+import net.minecraft.network.chat.Style
+import net.minecraft.resources.Identifier
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.max
@@ -10,7 +15,13 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 object Render2D {
-    fun textWidth(str: String, scale: Float = 1f): Float = mc.font.width(str) * scale
+    private val UI_FONT_STYLE: Style = Style.EMPTY.withFont(
+        FontDescription.Resource(Identifier.fromNamespaceAndPath(Lux.MOD_ID, "ui"))
+    )
+
+    private fun uiText(str: String): Component = Component.literal(str).withStyle(UI_FONT_STYLE)
+
+    fun textWidth(str: String, scale: Float = 1f): Float = mc.font.width(uiText(str)) * scale
 
     fun GuiGraphicsExtractor.drawRect(x: Float, y: Float, width: Float, height: Float, argb: Int) {
         if (width <= 0f || height <= 0f || (argb ushr 24) == 0) return
@@ -100,7 +111,7 @@ object Render2D {
         pose().pushMatrix()
         pose().translate(x, y)
         if (scale != 1f) pose().scale(scale, scale)
-        text(mc.font, str, 0, 0, argb, shadow)
+        text(mc.font, uiText(str), 0, 0, argb, shadow)
         pose().popMatrix()
     }
 

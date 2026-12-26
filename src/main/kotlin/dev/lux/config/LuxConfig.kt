@@ -3,11 +3,14 @@ package dev.lux.config
 import com.mojang.blaze3d.platform.InputConstants
 import dev.lux.features.impl.cosmetics.chams.ChamsShader
 import dev.lux.features.impl.cosmetics.jumpcircle.JumpShape
+import dev.lux.ui.clickgui.pages.GuiPage
 
 class LuxConfig {
-    @JvmField var schema = 6
+    @JvmField var schema = 7
     @JvmField var menuKey = InputConstants.KEY_RSHIFT
     @JvmField var guiTheme = 0
+    @JvmField var guiScale = 100
+    @JvmField var guiPage = 0
     @JvmField var panelX = 50
     @JvmField var panelY = 50
 
@@ -36,8 +39,10 @@ class LuxConfig {
     fun effectiveJumpColor(): Int = if (jumpMatchChams) chamsPrimaryColor else jumpColor
 
     fun isValid(): Boolean =
-        schema == 6
+        schema == 7
             && guiTheme in 0 until ThemePalette.entries.size
+            && guiScale in 75..150
+            && guiPage in 0 until GuiPage.entries.size
             && panelX in 0..100
             && panelY in 0..100
             && chamsShader in 0 until ChamsShader.entries.size

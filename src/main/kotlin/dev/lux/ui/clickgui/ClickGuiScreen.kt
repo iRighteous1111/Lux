@@ -36,7 +36,9 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
 
     private var panelX = 0f
     private var panelY = 0f
-    private var page = GuiPage.CHAMS
+    private var page = GuiPage.entries[ConfigManager.config.guiPage.coerceIn(0, GuiPage.entries.lastIndex)]
+    private var currentUiScale = ConfigManager.config.guiScale / 100f
+    private var lockedDragScale: Float? = null
     private var searchFocused = false
     private var dragging = false
     private var dragOffsetX = 0f
@@ -101,7 +103,9 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
 
     override fun extractRenderState(out: GuiGraphicsExtractor, mx: Int, my: Int, delta: Float) {
         animator.step(System.nanoTime())
-        Resolution.push(out)
+        val targetScale = (lockedDragScale ?: (ConfigManager.config.guiScale / 100f)).toDouble()
+        currentUiScale = animator.track("guiScale", targetScale, 16.0).toFloat()
+        Resolution.push(out, currentUiScale)
         updatePanelPosition()
 
         val mouseX = Resolution.getMouseX(mx.toDouble()) - panelX
@@ -128,6 +132,8 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
             onSelectPage = { next ->
                 if (page != next) {
                     page = next
+                    ConfigManager.config.guiPage = next.ordinal
+                    ConfigManager.save()
                     query = ""
                     activePopup = PopupKind.NONE
                     animator.trigger("pageSlide", 0.0, 1.0, speed = 20.0)
@@ -224,7 +230,7 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
 
     override fun mouseClicked(e: MouseButtonEvent, twice: Boolean): Boolean {
         if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return false
-        Resolution.refresh()
+        Resolution.refresh(currentUiScale)
         updatePanelPosition()
         val localX = Resolution.getMouseX(e.x()) - panelX
         val localY = Resolution.getMouseY(e.y()) - panelY
@@ -238,7 +244,12 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
         for (region in hits) {
             if (region.contains(x, y)) {
                 region.onInteract(x - region.x, y - region.y)
-                if (region.isDraggable) activeDrag = region else ConfigManager.save()
+                if (region.isDraggable) {
+                    activeDrag = region
+                    lockedDragScale = currentUiScale
+                } else {
+                    ConfigManager.save()
+                }
                 return true
             }
         }
@@ -255,7 +266,7 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
     }
 
     override fun mouseDragged(e: MouseButtonEvent, a: Double, b: Double): Boolean {
-        Resolution.refresh()
+        Resolution.refresh(currentUiScale)
         val mouseX = Resolution.getMouseX(e.x())
         val mouseY = Resolution.getMouseY(e.y())
         val dragRegion = activeDrag
@@ -277,6 +288,7 @@ class ClickGuiScreen : Screen(Component.literal(Lux.MOD_NAME)) {
         if (dragging || activeDrag != null) {
             dragging = false
             activeDrag = null
+            lockedDragScale = null
             ConfigManager.save()
             return true
         }

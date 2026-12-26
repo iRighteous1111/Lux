@@ -8,6 +8,8 @@ import com.google.gson.Strictness
 import dev.lux.Lux
 import net.fabricmc.loader.api.FabricLoader
 import java.io.IOException
+import java.nio.file.AccessDeniedException
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -67,6 +69,11 @@ object ConfigManager {
                         if (!obj.has("chamsCustomSource")) obj.addProperty("chamsCustomSource", "")
                         obj.addProperty("schema", 6)
                     }
+                    if (obj.has("schema") && "6" == obj.get("schema").toString()) {
+                        if (!obj.has("guiScale")) obj.addProperty("guiScale", 100)
+                        if (!obj.has("guiPage")) obj.addProperty("guiPage", 0)
+                        obj.addProperty("schema", 7)
+                    }
                 }
                 val loaded = gson.fromJson(tree, LuxConfig::class.java)
                 if (loaded != null && loaded.isValid() && tree == gson.toJsonTree(loaded)) {
@@ -84,10 +91,17 @@ object ConfigManager {
 
     fun saveTo(target: LuxConfig, path: Path) {
         Files.createDirectories(path.parent)
+        val payload = gson.toJson(target)
         val temp = Files.createTempFile(path.parent, "${Lux.MOD_ID}-", ".tmp")
         try {
-            Files.writeString(temp, gson.toJson(target))
-            Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            Files.writeString(temp, payload)
+            try {
+                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.writeString(path, payload)
+            } catch (_: AccessDeniedException) {
+                Files.writeString(path, payload)
+            }
         } finally {
             Files.deleteIfExists(temp)
         }

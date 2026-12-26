@@ -1,6 +1,7 @@
 package dev.lux.ui.utils
 
 import dev.lux.Lux.mc
+import dev.lux.ui.clickgui.GuiStyle
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import kotlin.math.min
 
@@ -17,16 +18,18 @@ object Resolution {
     var height = REFERENCE_HEIGHT
         private set
 
-    fun refresh() {
+    fun refresh(userScale: Float = 1f) {
         val guiWidth = mc.window.guiScaledWidth.toFloat()
         val guiHeight = mc.window.guiScaledHeight.toFloat()
-        scale = min(guiWidth / REFERENCE_WIDTH, guiHeight / REFERENCE_HEIGHT)
+        val baseScale = min(guiWidth / REFERENCE_WIDTH, guiHeight / REFERENCE_HEIGHT)
+        val maxFit = min(guiWidth / (GuiStyle.PANEL_WIDTH + 16f), guiHeight / (GuiStyle.PANEL_HEIGHT + 16f))
+        scale = min(baseScale * userScale, maxFit).coerceAtLeast(0.25f)
         width = guiWidth / scale
         height = guiHeight / scale
     }
 
-    fun push(ctx: GuiGraphicsExtractor) {
-        refresh()
+    fun push(ctx: GuiGraphicsExtractor, userScale: Float = 1f) {
+        refresh(userScale)
         ctx.pose().pushMatrix()
         ctx.pose().scale(scale, scale)
     }

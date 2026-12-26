@@ -16,10 +16,14 @@ object GuiSettingsPage {
         val ctx = canvas.ctx
         val style = canvas.style
 
-        canvas.beginSection(contentX, contentY, contentW, 72f, "Controls")
+        canvas.beginSection(contentX, contentY, contentW, 92f, "Controls")
         val idx = GuiStyle.MENU_KEYS.indexOf(config.menuKey).coerceAtLeast(0)
         canvas.dropdown("menu_key", "Open Menu Keybind", GuiStyle.MENU_KEY_NAMES[idx]) { _, _ ->
             config.menuKey = GuiStyle.MENU_KEYS[(idx + 1) % GuiStyle.MENU_KEYS.size]
+        }
+
+        canvas.slider("gui_scale", "Menu Scale", "${config.guiScale}%", config.guiScale, 75, 150) {
+            config.guiScale = it
         }
 
         val btnW = 128f
@@ -36,14 +40,14 @@ object GuiSettingsPage {
             config.panelY = 50
         }
 
-        canvas.beginSection(contentX, contentY + 78f, contentW, 192f, "Theme")
+        canvas.beginSection(contentX, contentY + 98f, contentW, 172f, "Theme")
         var count = 0
         for (palette in ThemePalette.entries) {
             if (!canvas.matchesSearch(palette.displayName)) continue
             val tileX = canvas.cursorX + (count % 4) * 95f
-            val tileY = canvas.cursorY + (count / 4) * 40f
+            val tileY = canvas.cursorY + (count / 4) * 36f
             val tileW = 89f
-            val tileH = 34f
+            val tileH = 30f
             val tone = palette.uiTone
             val selected = palette.ordinal == config.guiTheme
             val tileHover = canvas.animator.track(
@@ -58,11 +62,11 @@ object GuiSettingsPage {
             val tileBorder = ColorUtils.mix(style.border, tone, active * 0.85 + tileHover * 0.4)
             ctx.drawRoundedRect(tileX, tileY, tileW, tileH, 4f, canvas.argb(tileBg))
             ctx.drawBorder(tileX, tileY, tileW, tileH, canvas.argb(tileBorder))
-            ctx.drawRect(tileX + 6f, tileY + 6f, 20f, 3f, canvas.argb(tone))
+            ctx.drawRect(tileX + 6f, tileY + 5f, 20f, 3f, canvas.argb(tone))
             ctx.drawText(
                 palette.displayName,
                 tileX + 6f,
-                tileY + 18f,
+                tileY + 15f,
                 canvas.argb(ColorUtils.mix(style.text, style.heading, active * 0.8 + tileHover * 0.5)),
                 0.74f
             )

@@ -27,7 +27,8 @@ fun main() {
         throw AssertionError("Assertions must be enabled")
     }
 
-    val dir = Files.createTempDirectory(Files.createDirectories(Path.of("build", "checks")), "config-")
+    val dir = Files.createTempDirectory("lux-config-")
+    try {
     val file = dir.resolve("lux.json")
 
     var config = ConfigManager.loadFrom(file)
@@ -35,10 +36,12 @@ fun main() {
     checkTrue(
         config.chams && config.jumpCircle && config.chamsOpacity == 100
             && config.chamsTextureBlend == 0 && config.chamsSpeed == 100 && config.chamsMotion == 100
-            && config.chamsCustomSource.isEmpty() && config.schema == 6
+            && config.chamsCustomSource.isEmpty() && config.guiScale == 100 && config.guiPage == 0 && config.schema == 7
     )
 
     config.guiTheme = 5
+    config.guiScale = 125
+    config.guiPage = 2
     config.panelX = 24
     config.panelY = 78
     config.chamsShader = ChamsShader.entries.lastIndex
@@ -80,19 +83,32 @@ fun main() {
     v4Json.remove("chamsSpeed")
     v4Json.remove("chamsMotion")
     v4Json.remove("chamsCustomSource")
+    v4Json.remove("guiScale")
+    v4Json.remove("guiPage")
     Files.writeString(file, v4Json.toString())
     val migratedV4 = ConfigManager.loadFrom(file)
     checkTrue(
-        migratedV4.schema == 6 && migratedV4.chamsSpeed == 100
+        migratedV4.schema == 7 && migratedV4.chamsSpeed == 100
             && migratedV4.chamsMotion == 100 && migratedV4.chamsCustomSource.isEmpty()
+            && migratedV4.guiScale == 100 && migratedV4.guiPage == 0
     )
 
     val v5Json = ConfigManager.gson.toJsonTree(config).asJsonObject
     v5Json.addProperty("schema", 5)
     v5Json.remove("chamsCustomSource")
+    v5Json.remove("guiScale")
+    v5Json.remove("guiPage")
     Files.writeString(file, v5Json.toString())
     val migratedV5 = ConfigManager.loadFrom(file)
-    checkTrue(migratedV5.schema == 6 && migratedV5.chamsCustomSource.isEmpty())
+    checkTrue(migratedV5.schema == 7 && migratedV5.chamsCustomSource.isEmpty() && migratedV5.guiScale == 100 && migratedV5.guiPage == 0)
+
+    val v6Json = ConfigManager.gson.toJsonTree(config).asJsonObject
+    v6Json.addProperty("schema", 6)
+    v6Json.remove("guiScale")
+    v6Json.remove("guiPage")
+    Files.writeString(file, v6Json.toString())
+    val migratedV6 = ConfigManager.loadFrom(file)
+    checkTrue(migratedV6.schema == 7 && migratedV6.guiScale == 100 && migratedV6.guiPage == 0)
 
     var invalidCount = 0
     val invalidInputs = listOf(
@@ -101,8 +117,11 @@ fun main() {
         "[]",
         "{}",
         "x".repeat(65537),
-        expected.replace("\"schema\": 6", "\"schema\": 9"),
+        expected.replace("\"schema\": 7", "\"schema\": 9"),
         expected.replace("\"guiTheme\": 5", "\"guiTheme\": 99"),
+        expected.replace("\"guiScale\": 125", "\"guiScale\": 50"),
+        expected.replace("\"guiScale\": 125", "\"guiScale\": 300"),
+        expected.replace("\"guiPage\": 2", "\"guiPage\": 9"),
         expected.replace("\"chamsShader\": ${ChamsShader.entries.lastIndex}", "\"chamsShader\": 99"),
         expected.replace("\"chamsCustomSource\": \"glsl:wave.glsl\"", "\"chamsCustomSource\": \"glsl:../secret.glsl\""),
         expected.replace("\"chamsCustomSource\": \"glsl:wave.glsl\"", "\"chamsCustomSource\": \"media:a/b.png\""),
@@ -135,7 +154,10 @@ fun main() {
     verifyUtils()
     verifyEventBus()
 
-    println("PASS: LuxConfig v6 round trips, $invalidCount invalid inputs and backups, 12 shaders, custom GLSL wrapping, 24+Random jump shapes, UiAnimator and EventBus")
+    println("PASS: LuxConfig v7 round trips, $invalidCount invalid inputs and backups, 12 shaders, custom GLSL wrapping, 24+Random jump shapes, UiAnimator and EventBus")
+    } finally {
+        dir.toFile().deleteRecursively()
+    }
 }
 
 private fun verifyUiAnimator() {
