@@ -219,16 +219,60 @@ private fun verifyShapesAndShaders() {
 
 private fun verifyCustomGlslWrapping() {
     val patternWrapped = ChamsCustomRegistry.wrapGlslSource("float pattern(vec2 uv, float t) { return sin(uv.x + t); }")
-    checkTrue(patternWrapped.contains("#version 330") && patternWrapped.contains("pattern(uv, Controls.z)"))
+    checkTrue(patternWrapped.contains("#version 330") && patternWrapped.contains("pattern(lux_uv, Controls.z)"))
+    checkTrue(patternWrapped.contains("out vec4 luxFragColor;"))
 
     val colorWrapped = ChamsCustomRegistry.wrapGlslSource("vec3 customColor(vec2 uv, float t) { return vec3(uv, 0.5); }")
-    checkTrue(colorWrapped.contains("#version 330") && colorWrapped.contains("customColor(uv, Controls.z)"))
+    checkTrue(colorWrapped.contains("#version 330") && colorWrapped.contains("customColor(lux_uv, Controls.z)"))
 
-    val toyWrapped = ChamsCustomRegistry.wrapGlslSource("void mainImage(out vec4 fragColor, in vec2 fragCoord) { fragColor = vec4(1.0); }")
-    checkTrue(toyWrapped.contains("#define iTime") && toyWrapped.contains("#define iResolution") && toyWrapped.contains("mainImage("))
+    val toySource = """
+        #define r(a) mat2(cos(a), -sin(a), sin(a), cos(a))
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+            fragColor = vec4(vec2(r(iGlobalTime) * vec2(1.0, 0.0)), hash(fragCoord + float(iFrame)), 1.0);
+        }
+    """.trimIndent()
+    val toyWrapped = ChamsCustomRegistry.wrapGlslSource(toySource)
+    checkTrue(toyWrapped.contains("#define iTime") && toyWrapped.contains("#define iGlobalTime"))
+    checkTrue(toyWrapped.contains("#define iFrame") && toyWrapped.contains("#define texture2D texture"))
+    checkTrue(toyWrapped.contains("mainImage(") && toyWrapped.contains("luxSampleMaskAlpha("))
+    checkTrue(toyWrapped.indexOf("luxSampleMaskAlpha(") < toyWrapped.indexOf("#define r(a)"))
+    checkTrue(Regex("""\bfloat\s+hash\s*\(""").findAll(toyWrapped).count() == 1)
 
-    val rawFull = "#version 330\nvoid main() {}"
+    val rawFull = "#version 330\nuniform sampler2D ItemSampler;\nvoid main() {}"
     checkTrue(ChamsCustomRegistry.wrapGlslSource(rawFull) == rawFull)
+
+    val nonLuxVersion = "#version 300 es\nprecision mediump float;\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) { fragColor = vec4(1.0); }"
+    val nonLuxWrapped = ChamsCustomRegistry.wrapGlslSource(nonLuxVersion)
+    checkTrue(nonLuxWrapped.startsWith("#version 330") && !nonLuxWrapped.contains("#version 300 es") && !nonLuxWrapped.contains("precision mediump float"))
+    checkTrue(nonLuxWrapped.contains("#undef iTime") && nonLuxWrapped.contains("#undef texture2D"))
+
+    val sandboxSource = """
+        #extension GL_OES_standard_derivatives : enable
+        uniform float time;
+        uniform vec2 resolution, mouse;
+        varying vec2 surfacePosition;
+        float helper(float time) { return sin(time); }
+        void main(void) {
+            gl_FragColor = vec4(surfacePosition + mouse / max(resolution, vec2(1.0)), helper(time), 1.0);
+        }
+    """.trimIndent()
+    val sandboxWrapped = ChamsCustomRegistry.wrapGlslSource(sandboxSource)
+    checkTrue(sandboxWrapped.contains("void luxUserMain()") && sandboxWrapped.contains("lux_user_frag"))
+    checkTrue(sandboxWrapped.contains("#undef gl_FragColor") && sandboxWrapped.contains("#undef gl_FragCoord"))
+    checkTrue(!sandboxWrapped.contains("uniform float time") && !sandboxWrapped.contains("GL_OES_standard_derivatives"))
+    checkTrue(sandboxWrapped.contains("float helper(float time)"))
+
+    val bosSource = """
+        uniform float u_time;
+        uniform vec2 u_resolution;
+        void main() {
+            gl_FragColor = vec4(gl_FragCoord.xy / u_resolution, sin(u_time), 1.0);
+        }
+    """.trimIndent()
+    val bosWrapped = ChamsCustomRegistry.wrapGlslSource(bosSource)
+    checkTrue(bosWrapped.contains("void luxUserMain()") && bosWrapped.contains("u_resolution = lux_size;"))
+    checkTrue(bosWrapped.contains("u_time = Controls.z;") && !bosWrapped.contains("uniform float u_time"))
 }
 
 private fun verifyUtils() {
